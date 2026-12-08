@@ -1,0 +1,47 @@
+:root { color-scheme: light; }
+body { background: #f6f8fb; color: #172334; }
+.app-wrap { max-width: 1440px; padding-inline: clamp(1rem, 3vw, 2.5rem); }
+.app-header { background: white; border-bottom: 1px solid #dce4ec; }
+.app-header .app-wrap { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; padding-block: .65rem; }
+.app-brand, .app-account, .app-nav { display: flex; align-items: center; gap: .75rem; }
+.app-brand { white-space: nowrap; }
+.app-brand img { border-radius: .5rem; object-fit: contain; }
+.app-nav { flex-wrap: wrap; gap: .25rem; }
+.app-nav a, .app-account a { color: #233959; text-decoration: none; padding: .45rem .55rem; border-radius: .35rem; }
+.app-nav a:hover, .app-account a:hover { background: #eaf2fa; color: #0d345f; }
+.app-account { margin-left: auto; }
+.guest-wrap { max-width: 36rem; padding-top: clamp(2rem, 10vw, 6rem) !important; }
+@media (max-width: 720px) {
+  .app-nav { order: 1; width: 100%; }
+  .app-header .app-wrap { gap: .35rem; }
+}
+
+.page-toolbar { display: flex; flex-direction: column; gap: 1rem; }
+.page-toolbar-copy { min-width: 0; }
+.page-toolbar-actions, .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.form-actions { margin-top: 1rem; }
+.page-toolbar-actions > *, .form-actions > * { min-width: 0; }
+.record-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: center; }
+.record-actions > .btn, .record-actions > form > .btn { display: inline-flex; align-items: center; justify-content: center; margin: 0; }
+.record-actions .record-action { width: 44px; height: 44px; padding: 0; font-size: 1rem; }
+.billing-table :is(th, td):has(.record-actions) { text-align: center; }
+.billing-table td[data-label="Aksi"] .record-actions { min-width: max-content; }
+.billing-table td:is([data-label="Nominal"], [data-label="Tagihan"], [data-label="Harga"]) { text-align: right; white-space: nowrap; }
+.billing-table td:is([data-label="No"], [data-label="No."]) { text-align: center; white-space: nowrap; }
+.billing-table .package-name { display: inline-block; max-width: 14rem; overflow-wrap: break-word; }
+.billing-table .table-description { min-width: 12rem; }
+.table-responsive:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: -2px; }
+.app-wrap :is(.btn, .page-link) { min-height: 44px; }
+.app-wrap a.btn { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; }
+.table-scroll-hint { position: sticky; left: 0; }
+@media (min-width: 576px) {
+  .page-toolbar { flex-direction: row; justify-content: space-between; align-items: flex-start; }
+  .page-toolbar-actions { justify-content: flex-end; }
+}
+@media (max-width: 575px) {
+  .billing-table { font-size: .875rem; }
+  .billing-table th { white-space: nowrap; }
+  .billing-table td:is([data-label="Pelanggan"], [data-label="Nama"], [data-label="Nama Paket"], [data-label="Periode"]) { min-width: 8rem; overflow-wrap: anywhere; }
+  .billing-table td:is([data-label="No. HP"], [data-label="Kecepatan"], [data-label="Tanggal Bayar"]) { white-space: nowrap; }
+  .page-toolbar-actions { width: 100%; }
+}

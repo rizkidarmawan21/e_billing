@@ -1,0 +1,150 @@
+{{define "catalogPackages"}}
+<div class="page-toolbar mb-4">
+    <div class="page-toolbar-copy">
+        <p class="text-muted mb-0">Kelola paket internet yang tersedia untuk customer.</p>
+    </div>
+    <div class="page-toolbar-actions">
+        <a href="/packages/create" class="btn btn-primary"><i class="bi bi-plus-lg me-2" aria-hidden="true"></i>Tambah Paket</a>
+    </div>
+</div>
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Daftar paket">
+        {{if .Data}}{{template "catalogScrollHint"}}{{end}}
+        <table class="table table-hover align-middle mb-0 billing-table">
+            <thead class="table-light">
+                <tr>
+                    <th class="px-4 py-3 text-center" scope="col">No.</th>
+                    <th scope="col">Nama Paket</th>
+                    <th scope="col">Kecepatan</th>
+                    <th scope="col">Harga</th>
+                    <th scope="col">Deskripsi</th>
+                    <th class="text-center" scope="col">Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Data}}
+                <tr>
+                    <td class="px-4" data-label="No.">{{.Number}}</td>
+                    <td data-label="Nama Paket"><a href="/packages/{{.ID}}" class="fw-bold text-decoration-none">{{.Name}}</a></td>
+                    <td data-label="Kecepatan"><span class="badge bg-info text-dark">{{.Speed}}</span></td>
+                    <td data-label="Harga"><strong class="text-success">{{money .Price}}</strong></td>
+                    <td class="text-muted table-description" data-label="Deskripsi">{{if .Description}}{{.Description}}{{else}}-{{end}}</td>
+                    <td class="text-center" data-label="Aksi">
+                        <div class="record-actions d-flex flex-wrap justify-content-center gap-2">
+                            <a href="/packages/{{.ID}}/edit" class="btn btn-sm btn-outline-secondary record-action" aria-label="Edit" title="Edit"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                            <form action="/packages/{{.ID}}" method="post" onsubmit="return confirm('Yakin ingin menghapus paket ini?')">
+                                <input type="hidden" name="_token" value="{{$.CSRF}}">
+                                <input type="hidden" name="_method" value="DELETE">
+                                <button type="submit" class="btn btn-sm btn-outline-danger record-action" aria-label="Hapus" title="Hapus"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {{else}}
+                <tr>
+                    <td colspan="6" class="text-center py-5">
+                        <div class="text-muted">
+                            <i class="bi bi-box-seam fs-1 d-block mb-3" aria-hidden="true"></i>
+                            <h2 class="h5">Belum ada paket</h2>
+                            <p>Silakan tambahkan paket internet terlebih dahulu.</p>
+                            <a href="/packages/create" class="btn btn-primary">Tambah Paket</a>
+                        </div>
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+{{end}}
+
+{{define "catalogPackageDetail"}}
+<div class="page-toolbar mb-4">
+    <div class="page-toolbar-copy">
+        <p class="text-muted mb-0">Informasi paket internet</p>
+    </div>
+    <div class="page-toolbar-actions">
+        <a href="/packages" class="btn btn-outline-secondary">Kembali</a>
+    </div>
+</div>
+{{with .Data}}
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-3 p-md-4">
+        <dl class="row g-3 mb-0">
+            <dt class="col-sm-4 text-muted">Nama Paket</dt>
+            <dd class="col-sm-8">{{.Name}}</dd>
+            <dt class="col-sm-4 text-muted">Kecepatan</dt>
+            <dd class="col-sm-8">{{.Speed}}</dd>
+            <dt class="col-sm-4 text-muted">Harga</dt>
+            <dd class="col-sm-8 fw-semibold">{{money .Price}}</dd>
+            <dt class="col-sm-4 text-muted">Deskripsi</dt>
+            <dd class="col-sm-8">{{if .Description}}{{.Description}}{{else}}-{{end}}</dd>
+        </dl>
+        <div class="form-actions border-top pt-3 mt-4">
+            <a href="/packages/{{.ID}}/edit" class="btn btn-outline-secondary">Edit Paket</a>
+            <form action="/packages/{{.ID}}" method="post" onsubmit="return confirm('Yakin ingin menghapus paket ini?')">
+                <input type="hidden" name="_token" value="{{$.CSRF}}">
+                <input type="hidden" name="_method" value="DELETE">
+                <button class="btn btn-danger" type="submit">Hapus Paket</button>
+            </form>
+        </div>
+    </div>
+</div>
+{{end}}
+{{end}}
+
+{{define "catalogPackageForm"}}
+{{with .Data}}
+<div class="page-toolbar mb-4">
+    <div class="page-toolbar-copy">
+        <p class="text-muted mb-0">{{.Description}}</p>
+    </div>
+    <div class="page-toolbar-actions">
+        <a href="/packages" class="btn btn-outline-secondary">Kembali</a>
+    </div>
+</div>
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-primary text-white">
+        <h2 class="h5 mb-0">{{if .ID}}Edit Data Paket{{else}}Data Paket Internet{{end}}</h2>
+    </div>
+    <div class="card-body">
+        {{template "catalogFormErrors" .Errors}}
+        <form action="{{.Action}}" method="post">
+            <input type="hidden" name="_token" value="{{$.CSRF}}">
+            {{if .ID}}<input type="hidden" name="_method" value="PUT">{{end}}
+            <div class="mb-3 ui-field">
+                <label for="nama_paket" class="form-label fw-semibold">Nama Paket {{template "catalogRequired"}}</label>
+                <input type="text" id="nama_paket" name="nama_paket" value="{{index .Values "nama_paket"}}"
+                    class="form-control{{if index .Errors "nama_paket"}} is-invalid{{end}}"
+                    {{if index .Errors "nama_paket"}}aria-invalid="true" aria-describedby="catalog-form-errors"{{end}}
+                    {{if not .ID}}placeholder="Contoh: Basic"{{end}} required>
+            </div>
+            <div class="mb-3 ui-field">
+                <label for="kecepatan" class="form-label fw-semibold">Kecepatan {{template "catalogRequired"}}</label>
+                <input type="text" id="kecepatan" name="kecepatan" value="{{index .Values "kecepatan"}}"
+                    class="form-control{{if index .Errors "kecepatan"}} is-invalid{{end}}"
+                    {{if index .Errors "kecepatan"}}aria-invalid="true" aria-describedby="catalog-form-errors"{{end}}
+                    {{if not .ID}}placeholder="Contoh: 100 Mbps"{{end}} required>
+            </div>
+            <div class="mb-3 ui-field">
+                <label for="harga" class="form-label fw-semibold">Harga {{template "catalogRequired"}}</label>
+                <input type="number" id="harga" name="harga" value="{{index .Values "harga"}}"
+                    class="form-control{{if index .Errors "harga"}} is-invalid{{end}}"
+                    aria-describedby="harga-help{{if index .Errors "harga"}} catalog-form-errors{{end}}"
+                    {{if index .Errors "harga"}}aria-invalid="true"{{end}}
+                    {{if not .ID}}placeholder="Contoh: 120000"{{end}} min="0" step="0.01" required>
+                <div id="harga-help" class="form-text">Masukkan harga tanpa pemisah ribuan.</div>
+            </div>
+            <div class="mb-4 ui-field">
+                <label for="deskripsi" class="form-label fw-semibold">Deskripsi</label>
+                <textarea id="deskripsi" name="deskripsi" class="form-control" rows="4"{{if not .ID}} placeholder="Deskripsi paket (opsional)"{{end}}>{{index .Values "deskripsi"}}</textarea>
+            </div>
+            <div class="form-actions">
+                <button class="btn btn-primary" type="submit">{{if .ID}}Simpan Perubahan{{else}}Simpan Paket{{end}}</button>
+                <a class="btn btn-outline-secondary" href="/packages">Batal</a>
+            </div>
+        </form>
+    </div>
+</div>
+{{end}}
+{{end}}

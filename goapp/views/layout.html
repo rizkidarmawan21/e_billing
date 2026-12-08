@@ -1,0 +1,53 @@
+{{define "layout"}}<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} · eBilling ISP</title>
+  <link rel="icon" type="image/jpeg" href="/assets/logo-pt.jpeg">
+  <link rel="stylesheet" href="/assets/bootstrap.min.css">
+  <link rel="stylesheet" href="/assets/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+  <a class="visually-hidden-focusable" href="#main">Langsung ke konten</a>
+  {{if .User}}
+  <header class="app-header">
+    <div class="container-fluid app-wrap">
+      <div class="app-brand">
+        <img src="/assets/logo-pt.jpeg" alt="" width="40" height="40">
+        <strong>eBilling ISP</strong>
+      </div>
+      <nav class="app-nav" aria-label="Navigasi utama">
+        {{if eq .User.Role "owner"}}
+        <a href="/owner/dashboard">Dashboard</a>
+        {{else}}
+        <a href="/dashboard">Dashboard</a>
+        {{end}}
+        <a href="/customers">Pelanggan</a>
+        <a href="/packages">Paket</a>
+        <a href="/payments">Tagihan</a>
+        {{if eq .User.Role "owner"}}
+        <a href="/owner/laporan">Laporan</a>
+        <a href="/owner/monitoring">Monitoring</a>
+        <a href="/owner/admin">Admin</a>
+        {{end}}
+      </nav>
+      <div class="app-account">
+        <a href="/profile">{{.User.Name}}</a>
+        <form method="post" action="/logout">
+          <input type="hidden" name="_token" value="{{.CSRF}}">
+          <button type="submit" class="btn btn-sm btn-outline-secondary">Keluar</button>
+        </form>
+      </div>
+    </div>
+  </header>
+  {{end}}
+  <main id="main" class="container-fluid app-wrap py-4{{if not .User}} guest-wrap{{end}}">
+    {{if .Flash}}<div class="alert alert-success" role="status">{{.Flash}}</div>{{end}}
+    {{if .ErrorFlash}}<div class="alert alert-danger" role="alert">{{.ErrorFlash}}</div>{{end}}
+    <h1 class="h3 mb-4">{{.Title}}</h1>
+    {{.Body}}
+  </main>
+</body>
+</html>{{end}}

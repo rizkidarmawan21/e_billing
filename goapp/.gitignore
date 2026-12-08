@@ -1,0 +1,6 @@
+/.env
+/ebilling
+/ebilling.exe
+/*.sqlite
+/*.sqlite-*
+/storage/
