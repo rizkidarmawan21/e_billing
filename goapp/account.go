@@ -451,6 +451,7 @@ func (s *Server) accountError(w http.ResponseWriter, r *http.Request, activity s
 type accountForm struct {
 	ID                                 int64
 	Name, Email, Token, Error, Section string
+	ErrorField                         string
 	Remember                           bool
 }
 
@@ -898,11 +899,20 @@ func (s *Server) verifyEmail(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) showProfile(w http.ResponseWriter, r *http.Request) {
 	user := currentUser(r)
-	s.profilePage(w, r, accountForm{Name: user.Name, Email: user.Email}, http.StatusOK)
+	form := accountForm{Name: user.Name, Email: user.Email}
+	title := "Profile Admin"
+	if user.Role == "owner" {
+		title = "Profile Owner"
+	}
+	s.page(w, r, title, form, "account-profile")
 }
 
 func (s *Server) profilePage(w http.ResponseWriter, r *http.Request, form accountForm, status int) {
-	s.pageStatus(w, r, status, "Profil Akun", form, "account-profile")
+	title := "Profile Admin"
+	if currentUser(r).Role == "owner" {
+		title = "Profile Owner"
+	}
+	s.pageStatus(w, r, status, title, form, "account-profile")
 }
 
 func accountDetails(r *http.Request) accountForm {
@@ -952,6 +962,12 @@ func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request) {
 	form := accountDetails(r)
 	form.Section = "details"
 	form.Error = form.validateDetails(true)
+	if form.Error != "" {
+		form.ErrorField = "email"
+		if form.Name == "" || utf8.RuneCountInString(form.Name) > 255 {
+			form.ErrorField = "name"
+		}
+	}
 	ctx := r.Context()
 	if form.Error == "" {
 		duplicate, err := s.accountEmailExists(ctx, user.ID, form.Email)
@@ -977,7 +993,7 @@ func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request) {
 		s.accountError(w, r, "update profile", err)
 		return
 	}
-	setFlash(w, "Profil berhasil diperbarui.")
+	setFlash(w, "✓ Informasi profile berhasil diperbarui.")
 	http.Redirect(w, r, "/profile", http.StatusFound)
 }
 
@@ -1022,8 +1038,12 @@ func (s *Server) updatePassword(w http.ResponseWriter, r *http.Request) {
 	password := r.PostFormValue("password")
 	if !accountPasswordMatches(session.password, r.PostFormValue("current_password")) {
 		form.Error = "Password saat ini salah."
+		form.ErrorField = "current_password"
 	} else {
 		form.Error = accountPasswordError(password, r.PostFormValue("password_confirmation"))
+		if form.Error != "" {
+			form.ErrorField = "password"
+		}
 	}
 	if form.Error != "" {
 		s.profilePage(w, r, form, http.StatusUnprocessableEntity)
@@ -1042,7 +1062,7 @@ func (s *Server) updatePassword(w http.ResponseWriter, r *http.Request) {
 		s.accountError(w, r, "update password", err)
 		return
 	}
-	setFlash(w, "Password berhasil diperbarui.")
+	setFlash(w, "✓ Password berhasil diperbarui.")
 	http.Redirect(w, r, "/profile", http.StatusFound)
 }
 
@@ -1076,7 +1096,7 @@ func (s *Server) deleteProfile(w http.ResponseWriter, r *http.Request) {
 	session := requestSession(r)
 	user := session.user
 	if !accountPasswordMatches(session.password, r.PostFormValue("password")) {
-		s.profilePage(w, r, accountForm{Name: user.Name, Email: user.Email, Section: "delete", Error: "Password saat ini salah."}, http.StatusUnprocessableEntity)
+		s.profilePage(w, r, accountForm{Name: user.Name, Email: user.Email, Section: "delete", Error: "Password saat ini salah.", ErrorField: "password"}, http.StatusUnprocessableEntity)
 		return
 	}
 	if err := s.deleteAccount(r.Context(), user.ID, session.password); err != nil {
@@ -1123,8 +1143,17 @@ func (s *Server) deleteAccount(ctx context.Context, id int64, password string) e
 }
 
 type adminList struct {
-	Admins               []AccountUser
-	Page, Previous, Next int64
+	Admins                     []AccountUser
+	Page, Previous, Next, Last int64
+	Offset                     int
+	Total, FirstItem, LastItem int64
+	PageNumbers                []adminPageNumber
+}
+
+type adminPageNumber struct {
+	Number  int64
+	Current bool
+	Gap     bool
 }
 
 func (s *Server) listAdmins(w http.ResponseWriter, r *http.Request) {
@@ -1133,13 +1162,27 @@ func (s *Server) listAdmins(w http.ResponseWriter, r *http.Request) {
 		page = 1
 	}
 	const limit = 10
-	rows, err := s.DB.QueryContext(r.Context(), `SELECT id, name, email FROM users WHERE role = 'admin' ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, limit+1, (page-1)*limit)
+	data := adminList{Page: page}
+	if err := s.DB.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM users WHERE role = 'admin'`).Scan(&data.Total); err != nil {
+		s.accountError(w, r, "count admins", err)
+		return
+	}
+	data.Last = max(1, (data.Total+limit-1)/limit)
+	if page > data.Last {
+		page = data.Last
+	}
+	data.Page = page
+	data.Offset = int((page-1)*limit) + 1
+	if data.Total > 0 {
+		data.FirstItem = int64(data.Offset)
+		data.LastItem = min(int64(page*limit), data.Total)
+	}
+	rows, err := s.DB.QueryContext(r.Context(), `SELECT id, name, email FROM users WHERE role = 'admin' ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, limit, (page-1)*limit)
 	if err != nil {
 		s.accountError(w, r, "list admins", err)
 		return
 	}
 	defer rows.Close()
-	data := adminList{Page: page}
 	for rows.Next() {
 		var user AccountUser
 		if err := rows.Scan(&user.ID, &user.Name, &user.Email); err != nil {
@@ -1155,9 +1198,21 @@ func (s *Server) listAdmins(w http.ResponseWriter, r *http.Request) {
 	if page > 1 {
 		data.Previous = page - 1
 	}
-	if len(data.Admins) > limit {
-		data.Admins = data.Admins[:limit]
+	if int64(page) < data.Last {
 		data.Next = page + 1
+	}
+	if data.Last > 1 {
+		previous := int64(0)
+		for number := int64(1); number <= data.Last; number++ {
+			if number > 3 && number < data.Last-2 && (number < page-3 || number > page+3) {
+				continue
+			}
+			if previous > 0 && number-previous > 1 {
+				data.PageNumbers = append(data.PageNumbers, adminPageNumber{Gap: true})
+			}
+			data.PageNumbers = append(data.PageNumbers, adminPageNumber{Number: number, Current: number == page})
+			previous = number
+		}
 	}
 	s.page(w, r, "Akses Admin", data, "account-admins")
 }
@@ -1209,6 +1264,12 @@ func (s *Server) saveAdmin(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	form.Error = form.validateDetails(false)
+	if form.Error != "" {
+		form.ErrorField = "email"
+		if form.Name == "" || utf8.RuneCountInString(form.Name) > 255 {
+			form.ErrorField = "name"
+		}
+	}
 	password := r.PostFormValue("password")
 	if form.Error == "" && (password != "" || form.ID == 0) {
 		form.Error = accountPasswordError(password, r.PostFormValue("password_confirmation"))

@@ -261,4 +261,53 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    const adminPaymentCanvas = document.getElementById('paymentChart');
+
+    if (adminPaymentCanvas) {
+        new Chart(adminPaymentCanvas, {
+            type: 'doughnut',
+            data: {
+                labels: ['Sudah Bayar', 'Belum Bayar'],
+                datasets: [{
+                    data: JSON.parse(adminPaymentCanvas.dataset.values),
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom' }
+                }
+            }
+        });
+    }
+
+    const adminUserCanvas = document.getElementById('userChart');
+
+    if (adminUserCanvas) {
+        new Chart(adminUserCanvas, {
+            type: 'bar',
+            data: {
+                labels: JSON.parse(adminUserCanvas.dataset.labels),
+                datasets: [{
+                    label: 'Customer Belum Bayar',
+                    data: JSON.parse(adminUserCanvas.dataset.values),
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { precision: 0, stepSize: 1 }
+                    }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+    }
+
 });

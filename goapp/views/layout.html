@@ -1,53 +1,99 @@
-{{define "layout"}}<!doctype html>
+{{define "layout"}}<!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{.Title}} · eBilling ISP</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{.CSRF}}">
+  <title>{{if .GuestShell}}E-Billing{{else if .User}}{{.Title}} - E-Billing{{else if eq .Path "/forgot-password"}}Lupa Password - E-Billing{{else}}Login - E-Billing{{end}}</title>
   <link rel="icon" type="image/jpeg" href="/assets/logo-pt.jpeg">
-  <link rel="stylesheet" href="/assets/bootstrap.min.css">
-  <link rel="stylesheet" href="/assets/bootstrap-icons.min.css">
-  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/build/assets/app-D2SuZiOS.css">
+  <link rel="stylesheet" href="/build/assets/app-CW4HYqoH.css">
 </head>
-<body>
-  <a class="visually-hidden-focusable" href="#main">Langsung ke konten</a>
-  {{if .User}}
-  <header class="app-header">
-    <div class="container-fluid app-wrap">
-      <div class="app-brand">
-        <img src="/assets/logo-pt.jpeg" alt="" width="40" height="40">
-        <strong>eBilling ISP</strong>
+{{if and .User (not .GuestShell)}}
+<body class="billing-app bg-light">
+<a class="visually-hidden-focusable skip-link" href="#main-content">Lewati navigasi</a>
+<div class="panel-shell">
+  <aside class="offcanvas-lg offcanvas-start panel-sidebar text-bg-primary" tabindex="-1" id="panelNavigation" aria-labelledby="panelNavigationLabel">
+    <div class="offcanvas-header border-bottom border-white border-opacity-25">
+      <h2 class="offcanvas-title h5" id="panelNavigationLabel">Menu E-Billing</h2>
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" data-bs-target="#panelNavigation" aria-label="Tutup menu navigasi"></button>
+    </div>
+    <div class="offcanvas-body d-flex flex-column p-0">
+      <div class="panel-brand border-bottom border-white border-opacity-25">
+        <img src="/assets/logo-pt.jpeg" alt="Logo PT" width="64" height="64" class="panel-logo mb-3">
+        <p class="h4 fw-bold mb-1">E-BILLING</p>
+        <p class="mb-0">Sistem Billing</p>
       </div>
-      <nav class="app-nav" aria-label="Navigasi utama">
+      <nav class="nav flex-column p-3 gap-1" aria-label="Navigasi utama">
         {{if eq .User.Role "owner"}}
-        <a href="/owner/dashboard">Dashboard</a>
+        <a href="/owner/dashboard" class="nav-link panel-nav-link rounded{{if eq .Path "/owner/dashboard"}} active{{end}}"{{if eq .Path "/owner/dashboard"}} aria-current="page"{{end}}><i class="bi bi-house" aria-hidden="true"></i><span>Dashboard</span></a>
         {{else}}
-        <a href="/dashboard">Dashboard</a>
+        <a href="/dashboard" class="nav-link panel-nav-link rounded{{if eq .Path "/dashboard"}} active{{end}}"{{if eq .Path "/dashboard"}} aria-current="page"{{end}}><i class="bi bi-house" aria-hidden="true"></i><span>Dashboard</span></a>
         {{end}}
-        <a href="/customers">Pelanggan</a>
-        <a href="/packages">Paket</a>
-        <a href="/payments">Tagihan</a>
+        <a href="/customers" class="nav-link panel-nav-link rounded{{if hasPrefix .Path "/customers"}} active{{end}}"{{if hasPrefix .Path "/customers"}} aria-current="page"{{end}}><i class="bi bi-people" aria-hidden="true"></i><span>User</span></a>
+        <a href="/packages" class="nav-link panel-nav-link rounded{{if hasPrefix .Path "/packages"}} active{{end}}"{{if hasPrefix .Path "/packages"}} aria-current="page"{{end}}><i class="bi bi-box-seam" aria-hidden="true"></i><span>Paket</span></a>
+        <div role="group" aria-labelledby="payment-navigation-label">
+          <div id="payment-navigation-label" class="panel-nav-link fw-semibold"><i class="bi bi-credit-card" aria-hidden="true"></i>Payments</div>
+          <ul class="list-unstyled ms-4 ps-2 border-start border-white border-opacity-25 mb-0">
+            <li><a href="/payments" class="nav-link panel-nav-link rounded{{if and (eq .Path "/payments") (not .FromUnpaid) (not .FromPaid)}} active{{end}}">All</a></li>
+            <li><a href="/payments/unpaid" class="nav-link panel-nav-link rounded{{if or (eq .Path "/payments/unpaid") .FromUnpaid}} active{{end}}">Belum Bayar</a></li>
+            <li><a href="/payments/paid" class="nav-link panel-nav-link rounded{{if or (eq .Path "/payments/paid") .FromPaid}} active{{end}}">Lunas</a></li>
+          </ul>
+        </div>
         {{if eq .User.Role "owner"}}
-        <a href="/owner/laporan">Laporan</a>
-        <a href="/owner/monitoring">Monitoring</a>
-        <a href="/owner/admin">Admin</a>
+        <a href="/owner/monitoring" class="nav-link panel-nav-link rounded{{if eq .Path "/owner/monitoring"}} active{{end}}"><i class="bi bi-bar-chart" aria-hidden="true"></i><span>Monitoring</span></a>
+        <a href="/owner/admin" class="nav-link panel-nav-link rounded{{if hasPrefix .Path "/owner/admin"}} active{{end}}"><i class="bi bi-person-gear" aria-hidden="true"></i><span>Akses Admin</span></a>
         {{end}}
       </nav>
-      <div class="app-account">
-        <a href="/profile">{{.User.Name}}</a>
-        <form method="post" action="/logout">
-          <input type="hidden" name="_token" value="{{.CSRF}}">
-          <button type="submit" class="btn btn-sm btn-outline-secondary">Keluar</button>
-        </form>
+      <div class="p-3 mt-auto">
+        <form method="POST" action="/logout"><input type="hidden" name="_token" value="{{.CSRF}}"><button type="submit" class="btn btn-light w-100"><i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>Logout</button></form>
       </div>
     </div>
-  </header>
-  {{end}}
-  <main id="main" class="container-fluid app-wrap py-4{{if not .User}} guest-wrap{{end}}">
-    {{if .Flash}}<div class="alert alert-success" role="status">{{.Flash}}</div>{{end}}
-    {{if .ErrorFlash}}<div class="alert alert-danger" role="alert">{{.ErrorFlash}}</div>{{end}}
-    <h1 class="h3 mb-4">{{.Title}}</h1>
-    {{.Body}}
-  </main>
+  </aside>
+  <div class="panel-workspace">
+    <header class="panel-header bg-white border-bottom">
+      <button class="btn btn-outline-primary d-lg-none flex-shrink-0" type="button" data-bs-toggle="offcanvas" data-bs-target="#panelNavigation" aria-controls="panelNavigation" aria-label="Buka menu navigasi"><i class="bi bi-list me-1" aria-hidden="true"></i>Menu</button>
+      <h1 class="panel-title h5 fw-semibold mb-0">{{.Title}}</h1>
+      <div class="dropdown ms-auto flex-shrink-0">
+        <button class="btn btn-light d-flex align-items-center gap-2 panel-account" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Menu akun">
+          <span class="panel-avatar bg-primary text-white" aria-hidden="true">{{initial .User.Name}}</span>
+          <span class="d-none d-md-block text-start panel-account-name"><strong class="d-block text-truncate">{{.User.Name}}</strong><small class="text-muted">{{if eq .User.Role "owner"}}Owner{{else}}Administrator{{end}}</small></span>
+          <i class="bi bi-chevron-down d-none d-md-inline" aria-hidden="true"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow panel-account-menu">
+          <li class="px-3 py-2"><strong>{{.User.Name}}</strong><small class="d-block text-muted">{{.User.Email}}</small></li>
+          <li><hr class="dropdown-divider"></li>
+          <li><a class="dropdown-item" href="/profile"><i class="bi bi-person me-2" aria-hidden="true"></i>Profile</a></li>
+          <li><form method="POST" action="/logout"><input type="hidden" name="_token" value="{{.CSRF}}"><button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>Logout</button></form></li>
+        </ul>
+      </div>
+    </header>
+    <main id="main-content" class="panel-content" tabindex="-1">
+      <div class="container-fluid">{{.Body}}</div>
+    </main>
+  </div>
+</div>
+<script src="/build/assets/app-CKcFja6s.js" defer></script>
+<script src="/assets/account.js" defer></script>
 </body>
+{{else if .GuestShell}}
+<body class="billing-auth bg-light">
+  <div class="min-vh-100 d-flex align-items-center justify-content-center px-3 py-4 py-md-5">
+    <div class="w-100" style="max-width:450px">
+      <div class="text-center mb-3"><a href="/"><img src="/assets/logo-pt.jpeg" alt="Logo PT" style="width:90px;height:90px"></a></div>
+      <main class="bg-white shadow rounded-3 p-3 p-sm-4">{{.Body}}</main>
+    </div>
+  </div>
+  <script src="/build/assets/app-CKcFja6s.js" defer></script>
+  <script src="/assets/account.js" defer></script>
+</body>
+{{else}}
+<body class="billing-auth bg-light">
+  <div class="min-vh-100 d-flex align-items-center justify-content-center py-4 py-md-5">
+    <div class="container"><div class="row justify-content-center"><div class="col-12 col-sm-10 col-md-7 col-lg-5 col-xl-4">{{.Body}}</div></div></div>
+  </div>
+  <script src="/build/assets/app-CKcFja6s.js" defer></script>
+  <script src="/assets/account.js" defer></script>
+</body>
+{{end}}
 </html>{{end}}

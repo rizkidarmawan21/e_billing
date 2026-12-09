@@ -1,9 +1,10 @@
 {{define "billing-metrics"}}
-<div class="row row-cols-2 row-cols-lg-4 row-cols-xl-5 g-3 mb-4">
+<div class="row g-4 mb-4">
   {{range .}}
-  <div class="col"><div class="card h-100"><div class="card-body">
-    <div class="text-muted">{{.Name}}</div>
-    <div class="fs-5 fw-semibold text-break">{{.Value}}</div>
+  <div class="col-12 col-sm-6 col-xl-3"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+    <p class="text-muted mb-2">{{.Name}}</p>
+    <h2 class="fw-bold mb-0 text-break{{if eq .Name "Sudah Bayar"}} text-success{{else if eq .Name "Belum Bayar"}} text-danger{{end}}">{{.Value}}</h2>
+    {{if eq .Name "Total User"}}<small class="text-muted">User aktif</small>{{else if eq .Name "Total Tagihan"}}<small class="text-muted">Total nominal tagihan</small>{{else if eq .Name "Sudah Bayar"}}<small class="text-muted">Tagihan lunas</small>{{else if eq .Name "Belum Bayar"}}<small class="text-muted">Tagihan belum lunas</small>{{end}}
   </div></div></div>
   {{end}}
 </div>
@@ -12,71 +13,95 @@
 {{define "billing-dashboard"}}
 {{$data := .Data}}
 {{if $data.Owner}}
-<form action="/owner/dashboard" method="get" class="card card-body mb-3">
-  <div class="d-flex flex-wrap gap-2">
-    <details>
-      <summary class="btn btn-outline-secondary" role="button">Filter Bulan{{if $data.FilterActive}} · Aktif{{end}}</summary>
-      <div class="border rounded p-3 mt-2 filter-menu">
-        <label class="form-check mb-3">
-          <input class="form-check-input" type="checkbox" name="filter_active" value="1" {{if $data.FilterActive}}checked{{end}}>
-          <span class="form-check-label">Aktifkan Filter Bulan</span>
-        </label>
-        {{template "billing-month-checks" $data.Months}}
-        <div class="d-flex gap-2 mt-3">
-          <button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
-          <a href="/owner/dashboard" class="btn btn-outline-secondary btn-sm">Reset</a>
-        </div>
+<div class="page-toolbar mb-4">
+  <div class="page-toolbar-copy">
+    <h2 class="h4 fw-bold mb-1">Dashboard Owner</h2>
+    <p class="text-muted mb-0">Ringkasan informasi sistem e-Billing</p>
+  </div>
+  <div class="page-toolbar-actions">
+    <div class="dropdown">
+      <button class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+        <i class="bi bi-funnel me-1" aria-hidden="true"></i>Filter Bulan{{if and $data.FilterActive $data.SelectedMonthCount}} <span class="badge bg-primary ms-1">{{$data.SelectedMonthCount}}</span>{{end}}
+      </button>
+      <div class="dropdown-menu dropdown-menu-end filter-menu p-3 shadow">
+        <form method="GET" action="/owner/dashboard">
+          <div class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" name="filter_active" value="1" id="filter_active"{{if $data.FilterActive}} checked{{end}} onchange="toggleBulan()">
+            <label class="form-check-label fw-semibold" for="filter_active">Aktifkan Filter Bulan</label>
+          </div>
+          <hr>
+          <div id="pilihanBulan"{{if not $data.FilterActive}} style="display:none"{{end}}>
+            <p class="small text-muted mb-2">Pilih satu atau beberapa bulan:</p>
+            <div class="row">
+              {{range $data.Months}}
+              <div class="col-6 mb-2"><div class="form-check"><input class="form-check-input" type="checkbox" name="months[]" value="{{.Name}}" id="bulan-{{.Name}}"{{if .Selected}} checked{{end}}><label class="form-check-label" for="bulan-{{.Name}}">{{.Name}}</label></div></div>
+              {{end}}
+            </div>
+            <hr>
+          </div>
+          <div class="form-actions justify-content-end"><a href="/owner/dashboard" class="btn btn-light">Reset</a><button type="submit" class="btn btn-primary">Terapkan</button></div>
+        </form>
       </div>
-    </details>
-    {{if $data.All}}
-    <a href="/owner/dashboard" class="btn btn-primary align-self-start">Bulan Berjalan</a>
-    {{else}}
-    <a href="/owner/dashboard?all=1" class="btn btn-outline-primary align-self-start">Semua Data</a>
-    {{end}}
+    </div>
   </div>
-</form>
+</div>
 {{else}}
-<form action="/dashboard" method="get" class="card card-body mb-3">
-  <div class="row g-2 align-items-end">
-    <div class="col-sm">
-      <label for="dashboard-month" class="form-label">Bulan</label>
-      <select id="dashboard-month" name="bulan" class="form-select">
-        {{range $data.Months}}<option value="{{.Name}}" {{if .Selected}}selected{{end}}>{{.Name}}</option>{{end}}
-      </select>
-    </div>
-    <div class="col-sm">
-      <label for="dashboard-year" class="form-label">Tahun</label>
-      <select id="dashboard-year" name="tahun" class="form-select">
-        {{range $data.Years}}<option value="{{.}}" {{if eq . $data.Year}}selected{{end}}>{{.}}</option>{{end}}
-      </select>
-    </div>
-    <div class="col-sm-auto d-flex flex-wrap gap-2">
-      <button type="submit" class="btn btn-primary">Terapkan</button>
-      <button type="submit" name="all" value="1" class="btn btn-outline-primary{{if $data.All}} active{{end}}">Semua Bulan</button>
-      <a href="/dashboard" class="btn btn-outline-secondary">Reset</a>
-    </div>
-  </div>
+<div class="page-toolbar mb-4"><div class="page-toolbar-copy"><h2 class="h4 fw-bold mb-1">Dashboard</h2><p class="text-muted mb-0">Ringkasan data E-Billing</p></div></div>
+<div class="card border-0 shadow-sm mb-4"><div class="card-body">
+  <form method="GET" action="/dashboard">
+    <div class="row align-items-end g-3">
+      <div class="col-md-4"><label for="dashboardTahun" class="form-label fw-semibold">Tahun</label><select name="tahun" id="dashboardTahun" class="form-select" onchange="this.form.submit()">{{range $data.Years}}<option value="{{.}}"{{if eq . $data.Year}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+      <div class="col-md-4">
+        <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="filterBulan"{{if $data.FilterActive}} checked{{end}} onchange="toggleBulan()"><label class="form-check-label fw-semibold" for="filterBulan">Filter Bulan</label></div>
+        <select name="bulan" id="selectBulan" aria-label="Bulan tagihan" class="form-select"{{if not $data.FilterActive}} disabled{{end}} onchange="this.form.submit()"><option value="">Semua Bulan</option>{{range $data.Months}}<option value="{{.Name}}"{{if and $data.FilterActive (eq .Name $data.Period)}} selected{{end}}>{{.Name}}</option>{{end}}</select>
+      </div>
 </form>
+</div></div>
 {{end}}
-{{template "billing-metrics" $data.Metrics}}
+{{if $data.Owner}}
 <div class="row g-3 mb-4">
+  {{range $data.Metrics}}
+  <div class="col-12 col-sm-6 col-xl-4"><div class="card border-0 shadow-sm h-100"><div class="card-body p-3"><div class="d-flex align-items-center"><div class="rounded-circle bg-{{.Color}} bg-opacity-10 text-{{.Color}} d-flex align-items-center justify-content-center flex-shrink-0" style="width:45px;height:45px"><i class="bi bi-{{.Icon}} fs-5" aria-hidden="true"></i></div><div class="ms-2"><p class="text-muted mb-1 small">{{.Name}}</p><h5 class="fw-bold mb-0 text-break">{{.Value}}</h5></div></div></div></div></div>
+  {{end}}
+</div>
+<div class="form-actions justify-content-center mb-4">
+  {{if $data.All}}<a href="/owner/dashboard" class="btn btn-outline-primary px-4">← Bulan Ini</a>{{else}}<a href="/owner/dashboard?all=1" class="btn btn-outline-primary px-4">ALL</a>{{end}}
+</div>
+{{else}}
+{{template "billing-metrics" $data.Metrics}}
+<div class="form-actions justify-content-center mb-4"><a href="/dashboard?tahun={{$data.Year}}&all=1" class="btn btn-primary px-4">ALL</a><a href="/dashboard?tahun={{year}}" class="btn btn-outline-secondary px-4">Bulan Sekarang</a></div>
+{{end}}
+<div class="row g-4 mb-4">
   {{range $data.Charts}}
   {{$chart := .}}
-  <div class="col-lg-6">
-    <section class="card h-100">
-      <div class="card-body">
-        <h2 class="h5 mb-3">{{.Title}}</h2>
-        {{if .Max}}
-        <ul class="list-unstyled mb-0">
-          {{range .Rows}}
-          <li class="mb-2">
-            <div class="d-flex justify-content-between gap-2"><span class="text-break">{{.Label}}</span><span class="text-nowrap fw-semibold">{{.Display}}</span></div>
-            <meter class="d-block w-100" min="0" max="{{$chart.Max}}" value="{{.Value}}" aria-label="{{.Label}}"></meter>
-          </li>
-          {{end}}
-        </ul>
+  <div class="col-lg-{{if and (not $data.Owner) (eq $chart.ID "pembayaranChart")}}5{{else if not $data.Owner}}7{{else}}6{{end}}">
+    <section class="card border-0 shadow-sm h-100">
+      <div class="card-body{{if $data.Owner}} p-3 p-sm-4{{end}}">
+        {{if not $data.Owner}}
+        {{if eq $chart.ID "pembayaranChart"}}
+        <div class="mb-3"><h5 class="fw-bold mb-1">Status Pembayaran</h5><small class="text-muted">{{.Description}}</small></div>
+        <p id="paymentChartSummary" class="visually-hidden">Sudah bayar: {{(index .Rows 0).Display}}. Belum bayar: {{(index .Rows 1).Display}}.</p>
+        {{if not .Max}}<div class="empty-state text-center py-4 px-3"><p class="fw-semibold mb-1">Belum ada data pembayaran</p><p class="text-muted mb-3">Pilih periode lain untuk melihat status pembayaran.</p></div>{{end}}
+        <div class="dashboard-chart"><canvas id="paymentChart" role="img" aria-label="Status pembayaran" aria-describedby="paymentChartSummary" data-values="{{chartData $chart}}"></canvas></div>
         {{else}}
-        <p class="text-muted mb-0">{{.Empty}}</p>
+        <div class="mb-3"><h4>Tunggakan Customer per Bulan</h4><small class="text-muted">{{.Description}}</small></div>
+        <p id="userChartSummary" class="visually-hidden">Tunggakan customer tahun {{$data.Year}}: {{range .Rows}}{{.Label}}: {{.Display}} customer; {{end}}</p>
+        {{if not .Max}}<p class="text-muted small">{{.Empty}}</p>{{end}}
+        <div class="dashboard-chart"><canvas id="userChart" role="img" aria-label="Tunggakan customer per bulan" aria-describedby="userChartSummary" data-labels="{{chartLabels $chart}}" data-values="{{chartData $chart}}"></canvas></div>
+        {{end}}
+        {{else}}
+        <h2 class="h5 fw-bold mb-1">{{.Title}}</h2>
+        <p class="text-muted small mb-4">{{.Description}}</p>
+        {{if .Max}}
+        <p id="{{$chart.ID}}Summary" class="visually-hidden">{{.Title}}: {{range .Rows}}{{.Label}} {{.Display}}; {{end}}</p>
+        {{else}}
+        {{if .EmptyTitle}}
+        <div class="empty-state text-center py-4 px-3"><p class="fw-semibold mb-1">{{.EmptyTitle}}</p><p class="text-muted mb-3">{{.EmptyDescription}}</p></div>
+        {{else}}
+        <p class="text-muted small">{{.Empty}}</p>
+        {{end}}
+        {{end}}
+        <div class="dashboard-chart"><canvas id="{{$chart.ID}}" role="img" aria-label="{{.Title}}" aria-describedby="{{$chart.ID}}Summary" data-values="{{chartData .}}"></canvas></div>
         {{end}}
       </div>
     </section>
@@ -84,23 +109,21 @@
   {{end}}
 </div>
 {{if $data.Owner}}
-<section class="card" id="tagihan-belum-dibuat" aria-labelledby="missing-bills-heading">
-  <div class="card-body">
-    <h2 id="missing-bills-heading" class="h5 mb-1">Tagihan Belum Dibuat</h2>
-    <p class="text-muted">Periode berjalan: {{$data.Period}} {{$data.Year}}</p>
+<section class="card border-0 shadow-sm mb-4" id="tagihan-belum-dibuat" aria-labelledby="missing-bills-heading">
+  <div class="card-body p-3 p-sm-4">
+    <h2 id="missing-bills-heading" class="h5 fw-bold mb-1">Tagihan Belum Dibuat</h2>
+    <p class="small text-muted mb-3">Periode berjalan: {{$data.Period}} {{$data.Year}}</p>
     {{if $data.MissingCount}}
     <p><strong>{{$data.MissingCount}} pelanggan</strong> belum memiliki tagihan bulan ini.</p>
     {{if $data.Missing}}
-    <div class="table-responsive" tabindex="0" role="region" aria-label="Pelanggan yang belum ditagih">
-      <table class="table align-middle">
-        <thead><tr><th scope="col">Pelanggan</th><th scope="col">Paket</th></tr></thead>
-        <tbody>
-          {{range $data.Missing}}
-          <tr><td><a href="/customers/{{.ID}}" class="fw-semibold text-break">{{.Name}}</a></td><td>{{.Code}}</td></tr>
-          {{end}}
-        </tbody>
-      </table>
-    </div>
+    <div class="row g-0 d-none d-sm-flex border-bottom pb-2 fw-semibold" aria-hidden="true"><span class="col-sm-7">Pelanggan</span><span class="col-sm-5">Paket</span></div>
+    <ul class="list-unstyled mb-0" aria-label="Pelanggan tanpa tagihan bulan ini">
+      {{range $data.Missing}}
+      <li class="row g-0 border-bottom py-2"><div class="col-sm-7 pe-sm-3 text-break"><a class="btn btn-link fw-semibold text-start text-break p-0 d-inline-flex align-items-center" href="/customers/{{.ID}}">{{.Name}}</a></div><div class="col-sm-5 align-self-center small text-muted text-break"><span class="visually-hidden">Paket: </span>{{.Code}}</div></li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="mb-0">Tidak ada pelanggan di halaman ini. <a href="/owner/dashboard#tagihan-belum-dibuat">Kembali ke halaman pertama</a>.</p>
     {{end}}
     {{template "billing-pages" $data.Pages}}
     {{else if $data.HasBillableCustomers}}
@@ -110,79 +133,76 @@
     {{end}}
   </div>
 </section>
+<script>
+function toggleBulan() {
+  const checkbox = document.getElementById('filter_active');
+  const months = document.getElementById('pilihanBulan');
+  months.style.display = checkbox.checked ? 'block' : 'none';
+}
+</script>
+{{else}}
+<script>
+function toggleBulan() {
+  const checkbox = document.getElementById('filterBulan');
+  const select = document.getElementById('selectBulan');
+  if (checkbox.checked) {
+    select.disabled = false;
+  } else {
+    select.disabled = true;
+    select.value = '';
+    select.form.submit();
+  }
+}
+</script>
 {{end}}
 {{end}}
 
 {{define "billing-report"}}
 {{$data := .Data}}
-<form action="/owner/laporan" method="get" class="card card-body mb-3" aria-label="Filter Laporan">
-  <div class="row g-3">
-    <div class="col-sm-6">
-      <label for="report-search" class="form-label">Cari nama atau kode pelanggan</label>
-      <input type="search" id="report-search" name="search" class="form-control" value="{{$data.Search}}">
-    </div>
-    <div class="col-sm-3">
-      <label for="report-year" class="form-label">Tahun</label>
-      <select id="report-year" name="tahun" class="form-select">
-        <option value="">Semua Tahun</option>
-        {{range $data.Years}}<option value="{{.}}" {{if eq (printf "%d" .) $data.SelectedYear}}selected{{end}}>{{.}}</option>{{end}}
-      </select>
-    </div>
-    <div class="col-sm-3">
-      <label for="report-status" class="form-label">Status</label>
-      <select id="report-status" name="status" class="form-select">
-        <option value="">Semua Status</option>
-        <option value="lunas" {{if eq $data.Status "lunas"}}selected{{end}}>Lunas</option>
-        <option value="belum_bayar" {{if eq $data.Status "belum_bayar"}}selected{{end}}>Belum Bayar</option>
-      </select>
-    </div>
-    <div class="col-12">
-      <details>
-        <summary class="btn btn-outline-secondary" role="button">Filter Bulan</summary>
-        <div class="border rounded p-3 mt-2">
-          {{template "billing-month-checks" $data.Months}}
-        </div>
-      </details>
-    </div>
-    <div class="col-12 d-flex gap-2">
-      <button type="submit" class="btn btn-primary">Terapkan</button>
-      <a href="/owner/laporan" class="btn btn-outline-secondary">Reset</a>
-    </div>
+<style>
+    .soft-card,.summary-card,.table-card{border:0;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.05)}
+    .filter-card{background:#fff;border-left:4px solid #0d6efd}
+    .summary-card{transition:.2s ease}
+    .summary-card:hover{transform:translateY(-2px)}
+    .summary-icon{width:45px;height:45px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px}
+    .icon-blue{background:#e8f1ff;color:#0d6efd}.icon-green{background:#e9f8ef;color:#198754}.icon-orange{background:#fff4df;color:#f59e0b}.icon-red{background:#fdecec;color:#dc3545}
+    .filter-label{font-size:13px;font-weight:600;color:#495057;margin-bottom:6px}
+    .form-control,.form-select,.dropdown-toggle{border-radius:10px}
+    .table-card{overflow:hidden}.table-card .table thead th{background:#f4f7fb;color:#495057;font-size:13px;font-weight:600;border-bottom:1px solid #e9ecef;white-space:nowrap}
+    .table-card .table tbody td{vertical-align:middle;font-size:14px}.pagination{margin-bottom:0}.pagination .page-link{border-radius:8px;margin:0 2px;border:0;color:#0d6efd}.pagination .active .page-link{background:#0d6efd;color:#fff}
+</style>
+<div class="container-fluid px-0 py-3 py-sm-4">
+  <div class="page-toolbar mb-4"><div class="page-toolbar-copy"><h2 class="h4 fw-bold mb-1">Laporan</h2><p class="text-muted mb-0">Ringkasan dan detail data tagihan serta pembayaran pelanggan.</p></div></div>
+  <div class="card soft-card filter-card mb-4"><div class="card-body p-3 p-sm-4">
+    <div class="d-flex align-items-center mb-3"><div class="summary-icon icon-blue me-3"><i class="bi bi-funnel" aria-hidden="true"></i></div><div><h2 class="h6 mb-1 fw-bold">Filter Laporan</h2><small class="text-muted">Gunakan filter untuk menampilkan data tertentu.</small></div></div>
+    <form method="GET" action="/owner/laporan">
+      <div class="mb-3"><label for="laporanSearch" class="filter-label">Cari Pelanggan</label><div class="input-group"><span class="input-group-text bg-white"><i class="bi bi-search text-muted" aria-hidden="true"></i></span><input type="text" name="search" id="laporanSearch" class="form-control" placeholder="Cari berdasarkan nama atau kode pelanggan..." value="{{$data.Search}}"></div></div>
+      <div class="row g-3 align-items-end">
+        <div class="col-12 col-md-6 col-xl-4"><label for="laporanPeriode" class="filter-label">Periode</label><div class="dropdown"><button class="btn btn-outline-secondary dropdown-toggle w-100 text-start text-wrap" type="button" id="laporanPeriode" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-calendar3 me-2" aria-hidden="true"></i>{{if $data.SelectedMonths}}{{$data.SelectedMonths}}{{else}}Semua Periode{{end}}</button><div class="dropdown-menu filter-menu p-3 w-100" style="max-height:280px;overflow-y:auto">{{range $i, $month := $data.Months}}<div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="months[]" value="{{$month.Name}}" id="bulan_{{$i}}"{{if $month.Selected}} checked{{end}}><label class="form-check-label" for="bulan_{{$i}}">{{$month.Name}}</label></div>{{end}}</div></div></div>
+        <div class="col-12 col-md-6 col-xl-2"><label for="laporanTahun" class="filter-label">Tahun</label><select name="tahun" id="laporanTahun" class="form-select"><option value="">Semua Tahun</option>{{range $data.Years}}<option value="{{.}}"{{if eq (printf "%d" .) $data.SelectedYear}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+        <div class="col-12 col-md-6 col-xl-3"><label for="laporanStatus" class="filter-label">Status Pembayaran</label><select name="status" id="laporanStatus" class="form-select"><option value="">Semua Status</option><option value="lunas"{{if eq $data.Status "lunas"}} selected{{end}}>Lunas</option><option value="belum_bayar"{{if eq $data.Status "belum_bayar"}} selected{{end}}>Belum Bayar</option></select></div>
+        <div class="col-12 col-md-6 col-xl-3"><div class="form-actions"><button type="submit" class="btn btn-primary flex-fill"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Terapkan</button><a href="/owner/laporan" class="btn btn-light border" title="Reset Filter"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Reset</a></div></div>
+      </div>
+    </form>
+  </div></div>
+  <div class="row g-3 mb-4">
+    {{range $data.Metrics}}<div class="col-12 col-sm-6 col-xl-4"><div class="card summary-card h-100"><div class="card-body"><div class="d-flex justify-content-between align-items-center"><div><small class="text-muted">{{.Name}}</small><h3 class="h5 fw-bold mb-0 mt-1 text-break{{if eq .Name "Pendapatan"}} text-success{{else if eq .Name "Piutang"}} text-danger{{end}}">{{.Value}}</h3></div><div class="summary-icon{{if eq .Name "Total Tagihan"}} icon-blue{{else if eq .Name "Pendapatan"}} icon-green{{else if eq .Name "Sudah Bayar"}} icon-green{{else if eq .Name "Belum Bayar"}} icon-orange{{else}} icon-red{{end}}"><i class="bi bi-{{.Icon}}" aria-hidden="true"></i></div></div></div></div></div>{{end}}
   </div>
-</form>
-{{template "billing-metrics" $data.Metrics}}
-<section class="card" aria-labelledby="billing-report-table">
-  <h2 id="billing-report-table" class="h5 px-3 pt-3">Daftar Pembayaran</h2>
-  <div class="table-responsive rounded" tabindex="0" role="region" aria-labelledby="billing-report-table">
-    <table class="table table-hover align-middle mb-0">
-      <thead class="table-light"><tr>
-        <th scope="col">Pelanggan</th><th scope="col">Paket</th><th scope="col">Periode</th>
-        <th scope="col" class="text-end">Nominal</th><th scope="col">Status</th><th scope="col">Tanggal Bayar</th>
-      </tr></thead>
-      <tbody>
-        {{range $data.Rows}}
-        <tr>
-          <td><strong class="text-break">{{.Customer}}</strong><div class="text-muted small">{{.CustomerCode}}</div></td>
-          <td>{{.Package}}</td>
-          <td class="text-nowrap">{{.Period}} {{.Year}}</td>
-          <td class="text-end text-nowrap">{{money .Amount}}</td>
-          <td>{{template "billing-status" .Status}}</td>
-          <td class="text-nowrap">{{date .PaidOn}}</td>
-        </tr>
-        {{else}}
-        <tr><td colspan="6" class="text-center text-muted p-4">Tidak ada data pembayaran.</td></tr>
-        {{end}}
-      </tbody>
-    </table>
-  </div>
-</section>
-{{template "billing-pages" $data.Pages}}
+  <div class="card table-card"><div class="card-body p-0">
+    <div class="p-3 p-sm-4 pb-sm-3"><div class="d-flex flex-wrap gap-2 justify-content-between align-items-center"><div><h2 class="h6 fw-bold mb-1">Detail Laporan Pembayaran</h2><small class="text-muted">Menampilkan data transaksi pembayaran pelanggan.</small></div><span class="badge bg-light text-dark border">{{$data.Total}} Data</span></div></div>
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Laporan tagihan"><table class="table table-hover align-middle mb-0 billing-table"><thead><tr><th class="ps-4 text-center" scope="col">No.</th><th scope="col">Kode Pelanggan</th><th scope="col">Nama</th><th scope="col">Paket</th><th scope="col">Periode</th><th scope="col">Tagihan</th><th scope="col">Status</th><th scope="col">Tanggal Bayar</th></tr></thead><tbody>
+      {{range $data.Rows}}<tr><td data-label="No." class="ps-4">{{.Number}}</td><td data-label="Kode Pelanggan"><span class="fw-semibold">{{.CustomerCode}}</span></td><td data-label="Nama">{{.Customer}}</td><td data-label="Paket">{{.Package}}</td><td data-label="Periode">{{.Period}} {{.Year}}</td><td data-label="Tagihan">{{money .Amount}}</td><td data-label="Status">{{template "billing-status" .Status}}</td><td data-label="Tanggal Bayar">{{dateSlash .PaidOn}}</td></tr>
+      {{else}}<tr><td colspan="8" class="text-center py-5"><h3 class="h5">Belum ada data laporan</h3><p class="text-muted mb-0">Tidak ada pembayaran yang sesuai dengan filter. Ubah atau reset filter untuk melihat data lain.</p></td></tr>{{end}}
+    </tbody></table></div>
+    {{if or $data.Pages.Prev $data.Pages.Next}}<div class="p-3 p-sm-4 payment-pagination">{{template "billing-pages" $data.Pages}}</div>{{end}}
+  </div></div>
+</div>
 {{end}}
 
 {{define "billing-monitoring"}}
-<div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
-  <p class="text-muted mb-0">Jika login di panel ini tidak berfungsi, buka monitoring di tab baru.</p>
-  <a class="btn btn-outline-primary" href="https://mikrotik.sifnet.my.id" target="_blank" rel="noopener noreferrer">Buka di tab baru</a>
+<div class="page-toolbar mb-4">
+  <div class="page-toolbar-copy"><h2 class="h4 fw-bold mb-1">Monitoring</h2><p class="text-muted mb-0">Jika login di panel ini tidak berfungsi, buka monitoring di tab baru.</p></div>
+  <div class="page-toolbar-actions"><a class="btn btn-outline-primary" href="https://mikrotik.sifnet.my.id" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Buka di tab baru</a></div>
 </div>
 <div class="card border-0 shadow-sm overflow-hidden">
   <iframe src="https://mikrotik.sifnet.my.id" title="Monitoring MikroTik Sifnet" class="d-block w-100 border-0" style="height: max(30rem, 72dvh);" sandbox="allow-forms allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>

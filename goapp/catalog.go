@@ -50,9 +50,16 @@ type catalogBill struct {
 }
 
 type catalogPageLink struct {
-	Label   string
+	Number  int64
 	URL     string
 	Current bool
+	Gap     bool
+}
+
+type catalogPageData struct {
+	Page, Last, FirstItem, LastItem, Total int64
+	Prev, Next                             string
+	Links                                  []catalogPageLink
 }
 
 type catalogForm struct {
@@ -318,7 +325,7 @@ func (s *Server) catalogCustomers(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.DB.QueryContext(ctx, `
 		SELECT c.id, c.kode_pelanggan, c.nama, COALESCE(c.no_hp, ''), COALESCE(p.nama_paket, '')
 		FROM customers c LEFT JOIN packages p ON p.id = c.package_id`+where+`
-		ORDER BY c.created_at DESC, c.id DESC LIMIT ? OFFSET ?`, append(args, catalogPageSize, offset)...)
+		ORDER BY c.created_at DESC LIMIT ? OFFSET ?`, append(args, catalogPageSize, offset)...)
 	if err != nil {
 		s.catalogDBError(w, r, err)
 		return
@@ -342,11 +349,11 @@ func (s *Server) catalogCustomers(w http.ResponseWriter, r *http.Request) {
 	data := struct {
 		Items      []catalogCustomer
 		Search     string
-		Pagination []catalogPageLink
+		Pagination *catalogPageData
 		ShowDetail bool
 	}{
 		Items: items, Search: search,
-		Pagination: catalogPagination("/customers", query, "page", "", page, total),
+		Pagination: catalogPagination("/customers", query, "page", "", page, total, 1),
 		ShowDetail: user != nil && (user.Role == "owner" || user.Role == "admin"),
 	}
 	s.page(w, r, "Data Customer", data, "catalogCustomers")
@@ -390,11 +397,11 @@ func (s *Server) catalogCustomerShow(w http.ResponseWriter, r *http.Request) {
 		Bills      []catalogBill
 		Total      int64
 		Page       int64
-		Pagination []catalogPageLink
+		Pagination *catalogPageData
 		FirstURL   string
 	}{
 		Item: item, Bills: bills, Total: total, Page: page,
-		Pagination: catalogPagination(path, nil, "history_page", "riwayat-tagihan", page, total),
+		Pagination: catalogPagination(path, nil, "history_page", "riwayat-tagihan", page, total, 3),
 		FirstURL:   path + "?history_page=1#riwayat-tagihan",
 	}
 	s.page(w, r, "Detail Customer", data, "catalogCustomerDetail")
@@ -472,12 +479,12 @@ func (s *Server) catalogCustomerForm(w http.ResponseWriter, r *http.Request, for
 		return
 	}
 	form.Title = "Tambah Customer"
-	form.Description = "Tambahkan data pelanggan baru"
+	form.Description = "Tambahkan data pelanggan baru ke dalam sistem."
 	form.Action = "/customers"
 	form.Packages = packages
 	if form.ID > 0 {
 		form.Title = "Edit Customer"
-		form.Description = "Perbarui informasi data pelanggan"
+		form.Description = "Perbarui informasi pelanggan"
 		form.Action = fmt.Sprintf("/customers/%d", form.ID)
 	}
 	s.pageStatus(w, r, status, form.Title, form, "catalogCustomerForm")
@@ -729,11 +736,12 @@ func catalogPageNumber(value string) int64 {
 	return page
 }
 
-func catalogPagination(path string, query url.Values, key, anchor string, current, total int64) []catalogPageLink {
+func catalogPagination(path string, query url.Values, key, anchor string, current, total, side int64) *catalogPageData {
 	if total <= catalogPageSize {
 		return nil
 	}
 	last := (total-1)/catalogPageSize + 1
+	current = min(current, last)
 	makeURL := func(page int64) string {
 		values := make(url.Values, len(query)+1)
 		for name, valuesForName := range query {
@@ -743,25 +751,30 @@ func catalogPagination(path string, query url.Values, key, anchor string, curren
 		return (&url.URL{Path: path, RawQuery: values.Encode(), Fragment: anchor}).String()
 	}
 
-	links := make([]catalogPageLink, 0, 9)
-	if current > 1 && current <= last+1 {
-		links = append(links, catalogPageLink{Label: "Sebelumnya", URL: makeURL(current - 1)})
+	data := &catalogPageData{
+		Page: current, Last: last, Total: total,
+		FirstItem: (current-1)*catalogPageSize + 1,
+		LastItem:  min(current*catalogPageSize, total),
 	}
-	previous := int64(0)
-	for _, page := range []int64{1, current - 1, current, current + 1, last} {
-		if page <= previous || page > last {
-			continue
-		}
-		if page-previous > 1 {
-			links = append(links, catalogPageLink{Label: "…"})
-		}
-		links = append(links, catalogPageLink{
-			Label: strconv.FormatInt(page, 10), URL: makeURL(page), Current: page == current,
-		})
-		previous = page
+	if current > 1 {
+		data.Prev = makeURL(current - 1)
 	}
 	if current < last {
-		links = append(links, catalogPageLink{Label: "Berikutnya", URL: makeURL(current + 1)})
+		data.Next = makeURL(current + 1)
 	}
-	return links
+	pages := make([]int64, 0, 10)
+	for page := int64(1); page <= last; page++ {
+		if page <= 1+side || page >= last-side || (page >= current-side && page <= current+side) {
+			pages = append(pages, page)
+		}
+	}
+	previous := int64(0)
+	for _, page := range pages {
+		if previous > 0 && page-previous > 1 {
+			data.Links = append(data.Links, catalogPageLink{Gap: true})
+		}
+		data.Links = append(data.Links, catalogPageLink{Number: page, URL: makeURL(page), Current: page == current})
+		previous = page
+	}
+	return data
 }

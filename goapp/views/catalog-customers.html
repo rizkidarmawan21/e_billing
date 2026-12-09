@@ -9,7 +9,7 @@
 </div>
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-body">
-        <form method="get" action="/customers">
+        <form method="GET" action="/customers">
             <div class="row align-items-end">
                 <div class="col-md-8">
                     <label for="search" class="form-label fw-semibold">Cari Nama Customer</label>
@@ -20,7 +20,7 @@
                 </div>
                 <div class="col-md-4 mt-3 mt-md-0">
                     <div class="form-actions customer-search-actions">
-                        <button type="submit" class="btn btn-primary"><i class="bi bi-search me-1" aria-hidden="true"></i>Cari</button>
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-search me-1" aria-hidden="true"></i> Cari</button>
                         {{if .Data.Search}}<a class="btn btn-outline-secondary" href="/customers">Reset</a>{{end}}
                     </div>
                 </div>
@@ -28,6 +28,7 @@
         </form>
     </div>
 </div>
+{{if .Flash}}<div class="alert alert-success alert-dismissible fade show" role="alert"><i class="bi bi-check-circle me-2" aria-hidden="true"></i>{{.Flash}}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup notifikasi"></button></div>{{end}}
 <div class="card border-0 shadow-sm">
     <div class="table-responsive" tabindex="0" role="region" aria-label="Daftar pelanggan">
         {{if .Data.Items}}{{template "catalogScrollHint"}}{{end}}
@@ -147,6 +148,7 @@
         <h2 id="riwayat-tagihan-title" class="h5 fw-bold mb-1">Riwayat Tagihan</h2>
         <p class="small text-muted mb-0">Tagihan pelanggan, dari periode terbaru.</p>
     </div>
+    {{if .Flash}}<div class="alert alert-success m-3 mb-0" role="status">{{.Flash}}</div>{{end}}
     {{if .Data.Bills}}
     <div class="table-responsive" tabindex="0" role="region" aria-label="Daftar riwayat tagihan">
         {{template "catalogScrollHint"}}
@@ -194,14 +196,14 @@
     <div class="card-body payment-pagination">{{template "catalogPagination" .Data.Pagination}}</div>
     {{end}}
     {{else if .Data.Total}}
-    <div class="card-body text-center py-4">
-        <h3 class="h5">Tidak ada tagihan di halaman ini</h3>
+    <div class="empty-state text-center py-4 px-3">
+        <p class="fw-semibold mb-1">Tidak ada tagihan di halaman ini</p>
         <a class="btn btn-outline-secondary" href="{{.Data.FirstURL}}">Ke halaman pertama</a>
     </div>
     {{else}}
-    <div class="card-body text-center py-4">
-        <h3 class="h5">Belum ada riwayat tagihan</h3>
-        <p class="text-muted mb-0">Tagihan yang dibuat untuk pelanggan ini akan tampil di sini.</p>
+    <div class="empty-state text-center py-4 px-3">
+        <p class="fw-semibold mb-1">Belum ada riwayat tagihan</p>
+        <p class="text-muted mb-3">Tagihan yang dibuat untuk pelanggan ini akan tampil di sini.</p>
     </div>
     {{end}}
 </section>
@@ -211,17 +213,18 @@
 {{with .Data}}
 <div class="page-toolbar mb-4">
     <div class="page-toolbar-copy">
+        <h2 class="h4 fw-bold mb-1">{{if .ID}}Edit Customer{{else}}Tambah Customer{{end}}</h2>
         <p class="text-muted mb-0">{{.Description}}</p>
     </div>
     <div class="page-toolbar-actions">
-        <a href="/customers" class="btn btn-outline-secondary">Kembali</a>
+        <a href="/customers" class="btn btn-outline-secondary">← Kembali</a>
     </div>
 </div>
 <div class="card border-0 shadow-sm">
-    <div class="card-header bg-primary text-white">
+    <div class="card-header bg-primary text-white{{if not .ID}} py-3{{end}}">
         <h2 class="h5 mb-0">{{if .ID}}Edit Data Customer{{else}}Data Customer{{end}}</h2>
     </div>
-    <div class="card-body">
+    <div class="card-body{{if not .ID}} p-3 p-md-4{{end}}">
         {{template "catalogFormErrors" .Errors}}
         <form action="{{.Action}}" method="post">
             <input type="hidden" name="_token" value="{{$.CSRF}}">
@@ -230,23 +233,26 @@
                 <label for="kode_pelanggan" class="form-label fw-semibold">Kode Pelanggan {{template "catalogRequired"}}</label>
                 <input type="text" id="kode_pelanggan" name="kode_pelanggan" value="{{index .Values "kode_pelanggan"}}"
                     class="form-control{{if index .Errors "kode_pelanggan"}} is-invalid{{end}}"
+                    {{if not .ID}}placeholder="Contoh: CUST001"{{end}}
                     {{if index .Errors "kode_pelanggan"}}aria-invalid="true" aria-describedby="catalog-form-errors"{{end}} required>
             </div>
             <div class="mb-3 ui-field">
-                <label for="nama" class="form-label fw-semibold">Nama Pelanggan {{template "catalogRequired"}}</label>
+                <label for="nama" class="form-label fw-semibold">{{if .ID}}Nama Pelanggan{{else}}Nama Customer{{end}} {{template "catalogRequired"}}</label>
                 <input type="text" id="nama" name="nama" value="{{index .Values "nama"}}"
                     class="form-control{{if index .Errors "nama"}} is-invalid{{end}}"
+                    {{if not .ID}}placeholder="Masukkan nama customer"{{end}}
                     {{if index .Errors "nama"}}aria-invalid="true" aria-describedby="catalog-form-errors"{{end}} required>
             </div>
             <div class="mb-3 ui-field">
                 <label for="no_hp" class="form-label fw-semibold">Nomor HP</label>
-                <input type="tel" id="no_hp" name="no_hp" value="{{index .Values "no_hp"}}"
+                <input type="text" id="no_hp" name="no_hp" value="{{index .Values "no_hp"}}"
                     class="form-control{{if index .Errors "no_hp"}} is-invalid{{end}}"
+                    {{if not .ID}}placeholder="Contoh: 081234567890"{{end}}
                     {{if index .Errors "no_hp"}}aria-invalid="true" aria-describedby="catalog-form-errors"{{end}}>
             </div>
             <div class="mb-3 ui-field">
                 <label for="alamat" class="form-label fw-semibold">Alamat</label>
-                <textarea id="alamat" name="alamat" rows="3" class="form-control">{{index .Values "alamat"}}</textarea>
+                <textarea id="alamat" name="alamat" rows="3" class="form-control"{{if not .ID}} placeholder="Masukkan alamat customer"{{end}}>{{index .Values "alamat"}}</textarea>
             </div>
             <div class="mb-4 ui-field">
                 <label for="package_id" class="form-label fw-semibold">Paket Internet</label>
@@ -258,9 +264,10 @@
                     <option value="{{.ID}}"{{if eq $selected (printf "%d" .ID)}} selected{{end}}>{{.Name}} - {{.Speed}} - {{money .Price}}</option>
                     {{end}}
                 </select>
+                {{if not .ID}}<small class="text-muted">Pilih paket internet yang digunakan customer.</small>{{end}}
             </div>
             <div class="form-actions">
-                <button class="btn btn-primary" type="submit">{{if .ID}}Simpan Perubahan{{else}}Simpan Customer{{end}}</button>
+                <button class="btn btn-primary" type="submit">💾 {{if .ID}}Simpan Perubahan{{else}}Simpan Customer{{end}}</button>
                 <a class="btn btn-outline-secondary" href="/customers">Batal</a>
             </div>
         </form>
@@ -278,24 +285,27 @@
 {{define "catalogFormErrors"}}
 {{if .}}
 <div id="catalog-form-errors" class="alert alert-danger" role="alert">
-    <strong>Terjadi kesalahan</strong>
+    <strong>Terjadi kesalahan:</strong>
     <ul class="mb-0 mt-2">{{range .}}<li>{{.}}</li>{{end}}</ul>
 </div>
 {{end}}
 {{end}}
 
 {{define "catalogPagination"}}
-<nav aria-label="Paginasi">
-    <ul class="pagination flex-wrap mb-0">
-        {{range .}}
-        {{if .Current}}
-        <li class="page-item active" aria-current="page"><span class="page-link">{{.Label}}</span></li>
-        {{else if .URL}}
-        <li class="page-item"><a class="page-link" href="{{.URL}}">{{.Label}}</a></li>
-        {{else}}
-        <li class="page-item disabled" aria-hidden="true"><span class="page-link">{{.Label}}</span></li>
-        {{end}}
-        {{end}}
-    </ul>
+<nav class="d-flex flex-wrap gap-3 justify-content-between" aria-label="Pagination Navigation">
+    <div class="d-flex justify-content-between flex-fill d-md-none">
+        <ul class="pagination w-100 justify-content-between gap-2 mb-0">
+            {{if .Prev}}<li class="page-item"><a class="page-link" href="{{.Prev}}" rel="prev">« Previous</a></li>{{else}}<li class="page-item disabled" aria-disabled="true"><span class="page-link">« Previous</span></li>{{end}}
+            {{if .Next}}<li class="page-item"><a class="page-link" href="{{.Next}}" rel="next">Next »</a></li>{{else}}<li class="page-item disabled" aria-disabled="true"><span class="page-link">Next »</span></li>{{end}}
+        </ul>
+    </div>
+    <div class="d-none flex-md-fill d-md-flex flex-wrap gap-3 align-items-md-center justify-content-md-between">
+        <div><p class="small text-muted mb-0">Showing <span class="fw-semibold">{{.FirstItem}}</span> to <span class="fw-semibold">{{.LastItem}}</span> of <span class="fw-semibold">{{.Total}}</span> results</p></div>
+        <div><ul class="pagination flex-wrap gap-1 mb-0">
+            {{if .Prev}}<li class="page-item"><a class="page-link" href="{{.Prev}}" rel="prev" aria-label="Previous">&lsaquo;</a></li>{{else}}<li class="page-item disabled" aria-disabled="true" aria-label="Previous"><span class="page-link" aria-hidden="true">&lsaquo;</span></li>{{end}}
+            {{range .Links}}{{if .Gap}}<li class="page-item disabled" aria-disabled="true"><span class="page-link">…</span></li>{{else if .Current}}<li class="page-item active" aria-current="page"><span class="page-link">{{.Number}}</span></li>{{else}}<li class="page-item"><a class="page-link" href="{{.URL}}">{{.Number}}</a></li>{{end}}{{end}}
+            {{if .Next}}<li class="page-item"><a class="page-link" href="{{.Next}}" rel="next" aria-label="Next">&rsaquo;</a></li>{{else}}<li class="page-item disabled" aria-disabled="true" aria-label="Next"><span class="page-link" aria-hidden="true">&rsaquo;</span></li>{{end}}
+        </ul></div>
+    </div>
 </nav>
 {{end}}

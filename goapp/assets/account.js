@@ -5,7 +5,12 @@ document.querySelectorAll('[data-account-password]').forEach((button) => {
   button.addEventListener('click', () => {
     const show = input.type === 'password';
     input.type = show ? 'text' : 'password';
-    button.textContent = show ? 'Sembunyikan' : 'Tampilkan';
+    const icon = button.querySelector('i');
+    if (icon) {
+      icon.className = `bi ${show ? 'bi-eye-slash' : 'bi-eye'}`;
+    } else {
+      button.textContent = show ? 'Sembunyikan' : 'Tampilkan';
+    }
     button.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
     button.setAttribute('aria-pressed', String(show));
   });

@@ -1,186 +1,196 @@
-{{define "account-error"}}{{if .}}<div class="alert alert-danger" role="alert">{{.}}</div>{{end}}{{end}}
+{{define "account-error"}}{{if .}}<div class="alert alert-danger"><ul class="mb-0 ps-3"><li>{{.}}</li></ul></div>{{end}}{{end}}
 
 {{define "account-login"}}
-<section class="card shadow-sm"><div class="card-body p-4">
-  <img src="/assets/logo-pt.jpeg" alt="" height="70" class="mb-4">
-  {{template "account-error" .Data.Error}}
-  <form method="post" action="/login">
-    <input type="hidden" name="_token" value="{{.CSRF}}">
-    <div class="mb-3">
-      <label class="form-label" for="email">Email</label>
-      <input class="form-control" id="email" name="email" type="email" maxlength="255" required autofocus autocomplete="username" value="{{.Data.Email}}">
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-3 p-sm-4 p-md-5">
+    <div class="text-center mb-4">
+      <img src="/assets/logo-pt.jpeg" alt="Logo PT" style="width: 130px; height: auto;" class="mb-3">
+      <h2 class="fw-bold mb-1">E-BILLING</h2>
+      <p class="text-muted mb-0">Sistem Informasi Billing Pelanggan</p>
     </div>
-    <div class="mb-3">
-      <label class="form-label" for="password">Password</label>
-      <div class="input-group">
-        <input class="form-control" id="password" name="password" type="password" required autocomplete="current-password">
-        <button type="button" class="btn btn-outline-secondary" data-account-password aria-controls="password" aria-label="Tampilkan password" aria-pressed="false">Tampilkan</button>
+    <div class="page-toolbar mb-4">
+      <div class="page-toolbar-copy">
+        <h2 class="h4 fw-bold mb-1">Selamat Datang</h2>
+        <p class="text-muted mb-0">Silakan masuk untuk melanjutkan ke sistem.</p>
       </div>
     </div>
-    <div class="d-flex flex-wrap justify-content-between gap-2 mb-4">
-      <div class="form-check">
-        <input class="form-check-input" type="checkbox" name="remember" id="remember" value="1"{{if .Data.Remember}} checked{{end}}>
-        <label class="form-check-label" for="remember">Ingat saya</label>
+    {{if .Flash}}<div class="alert alert-success">{{.Flash}}</div>{{end}}
+    {{template "account-error" .Data.Error}}
+    <form method="POST" action="/login">
+      <input type="hidden" name="_token" value="{{.CSRF}}">
+      <div class="mb-3">
+        <label for="email" class="form-label fw-semibold">Email <span class="text-danger" aria-hidden="true">*</span><span class="visually-hidden">(wajib)</span></label>
+        <div class="input-group">
+          <span class="input-group-text bg-white">✉</span>
+          <input id="email" type="email" name="email" class="form-control" value="{{.Data.Email}}" placeholder="Masukkan email" required autofocus autocomplete="username">
+        </div>
       </div>
-      <a href="/forgot-password">Lupa password?</a>
-    </div>
-    <button class="btn btn-primary w-100" type="submit">Masuk</button>
-  </form>
-</div></section>
-<script src="/assets/account.js" defer></script>
+      <div class="mb-3">
+        <label for="password" class="form-label fw-semibold">Password</label>
+        <div class="input-group password-input">
+          <input id="password" name="password" type="password" class="form-control" placeholder="Masukkan password" required autocomplete="current-password">
+          <button type="button" class="btn btn-outline-secondary password-toggle" data-account-password aria-controls="password" aria-label="Tampilkan password" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button>
+        </div>
+      </div>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="remember" id="remember" value="1"{{if .Data.Remember}} checked{{end}}>
+          <label class="form-check-label" for="remember">Ingat saya</label>
+        </div>
+        <a href="/forgot-password">Lupa password?</a>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn w-100 text-white fw-semibold py-2" style="background-color: #2563a6;">Login</button>
+      </div>
+    </form>
+    <div class="text-center mt-4"><small class="text-muted">E-Billing &copy; {{year}}</small></div>
+  </div>
+</div>
 {{end}}
 
 {{define "account-forgot"}}
-<section class="card shadow-sm"><div class="card-body p-4">
-  <p>Kami akan mengirim tautan untuk mengatur ulang password ke email akun Anda.</p>
+<div class="card border-0 shadow-sm"><div class="card-body p-3 p-sm-4 p-md-5">
+  <div class="text-center mb-4"><img src="/assets/logo-pt.jpeg" alt="Logo PT" style="width:130px;height:auto" class="mb-3"><h2 class="fw-bold mb-1">E-BILLING</h2><p class="text-muted mb-0">Sistem Informasi Billing Pelanggan</p></div>
+  <div class="page-toolbar mb-4"><div class="page-toolbar-copy"><h2 class="h4 fw-bold mb-1">Lupa Password?</h2><p class="text-muted mb-0">Masukkan email akun administrator untuk mendapatkan link reset password.</p></div></div>
+  {{if .Flash}}<div class="alert alert-success">{{.Flash}}</div>{{end}}
   {{template "account-error" .Data.Error}}
-  <form method="post" action="/forgot-password">
-    <input type="hidden" name="_token" value="{{.CSRF}}">
-    <div class="mb-3">
-      <label class="form-label" for="email">Email</label>
-      <input class="form-control" id="email" name="email" type="email" maxlength="255" required autofocus autocomplete="username" value="{{.Data.Email}}">
-    </div>
-    <div class="d-flex flex-wrap gap-2">
-      <button class="btn btn-primary" type="submit">Kirim Tautan</button>
-      <a class="btn btn-outline-secondary" href="/login">Kembali ke Login</a>
-    </div>
+  <form method="POST" action="/forgot-password"><input type="hidden" name="_token" value="{{.CSRF}}">
+    <div class="mb-4 ui-field"><label for="email" class="form-label fw-semibold">Email <span class="text-danger" aria-hidden="true">*</span><span class="visually-hidden">(wajib)</span></label><div class="input-group"><span class="input-group-text bg-white">✉</span><input id="email" type="email" name="email" class="form-control" value="{{.Data.Email}}" placeholder="Masukkan email" required autofocus autocomplete="email"></div></div>
+    <div class="form-actions"><button type="submit" class="btn w-100 text-white fw-semibold py-2" style="background-color:#2563a6">Kirim Link Reset Password</button></div>
+    <div class="text-center mt-3"><a href="/login" class="text-decoration-none">← Kembali ke Login</a></div>
   </form>
-</div></section>
+  <div class="text-center mt-4"><small class="text-muted">E-Billing &copy; {{year}}</small></div>
+</div></div>
 {{end}}
 
 {{define "account-reset"}}
-<section class="card shadow-sm"><div class="card-body p-4">
-  {{template "account-error" .Data.Error}}
-  <form method="post" action="/reset-password">
-    <input type="hidden" name="_token" value="{{.CSRF}}">
-    <input type="hidden" name="token" value="{{.Data.Token}}">
-    <div class="mb-3">
-      <label class="form-label" for="email">Email</label>
-      <input class="form-control" id="email" name="email" type="email" maxlength="255" required autocomplete="username" value="{{.Data.Email}}">
-    </div>
-    {{template "account-new-password" true}}
-    <button class="btn btn-primary" type="submit">Simpan Password Baru</button>
-  </form>
-</div></section>
+<div class="page-toolbar mb-4"><div class="page-toolbar-copy"><h2 class="h4 fw-bold mb-1">Reset Password</h2></div></div>
+{{template "account-error" .Data.Error}}
+<form method="POST" action="/reset-password"><input type="hidden" name="_token" value="{{.CSRF}}"><input type="hidden" name="token" value="{{.Data.Token}}">
+  <div class="mb-3 ui-field"><label for="email" class="form-label fw-semibold">Email <span class="text-danger" aria-hidden="true">*</span><span class="visually-hidden">(wajib)</span></label><input id="email" class="form-control" type="email" name="email" value="{{.Data.Email}}" required autofocus autocomplete="username"></div>
+  <div class="mb-3 ui-field"><label for="new-password" class="form-label fw-semibold">Password <span class="text-danger" aria-hidden="true">*</span><span class="visually-hidden">(wajib)</span></label><div class="input-group password-input"><input id="new-password" class="form-control" name="password" type="password" required autocomplete="new-password"><button type="button" class="btn btn-outline-secondary password-toggle" aria-label="Tampilkan password" aria-controls="new-password" data-account-password><i class="bi bi-eye" aria-hidden="true"></i></button></div></div>
+  <div class="mb-3 ui-field"><label for="password_confirmation" class="form-label fw-semibold">Confirm Password <span class="text-danger" aria-hidden="true">*</span><span class="visually-hidden">(wajib)</span></label><div class="input-group password-input"><input id="password_confirmation" class="form-control" name="password_confirmation" type="password" required autocomplete="new-password"><button type="button" class="btn btn-outline-secondary password-toggle" aria-label="Tampilkan password" aria-controls="password_confirmation" data-account-password><i class="bi bi-eye" aria-hidden="true"></i></button></div></div>
+  <div class="form-actions mt-4 justify-content-md-end"><button type="submit" class="btn btn-primary">Reset Password</button></div>
+</form>
 {{end}}
 
 {{define "account-confirm"}}
-<section class="card shadow-sm" style="max-width: 36rem"><div class="card-body p-4">
-  {{template "account-error" .Data.Error}}
-  <form method="post" action="/confirm-password">
-    <input type="hidden" name="_token" value="{{.CSRF}}">
-    <div class="mb-3">
-      <label class="form-label" for="confirm-password">Password Saat Ini</label>
-      <input class="form-control" id="confirm-password" name="password" type="password" required autocomplete="current-password">
-    </div>
-    <button class="btn btn-primary" type="submit">Konfirmasi</button>
-  </form>
-</div></section>
+<div class="page-toolbar mb-4"><div class="page-toolbar-copy"><h2 class="h4 fw-bold mb-1">Confirm Password</h2></div></div>
+<div class="mb-4 text-muted">This is a secure area of the application. Please confirm your password before continuing.</div>
+{{template "account-error" .Data.Error}}
+<form method="POST" action="/confirm-password"><input type="hidden" name="_token" value="{{.CSRF}}">
+  <div class="mb-3 ui-field"><label for="confirm-password" class="form-label fw-semibold">Password <span class="text-danger" aria-hidden="true">*</span><span class="visually-hidden">(wajib)</span></label><div class="input-group password-input"><input id="confirm-password" class="form-control" name="password" type="password" required autocomplete="current-password"><button type="button" class="btn btn-outline-secondary password-toggle" aria-label="Tampilkan password" aria-controls="confirm-password" data-account-password><i class="bi bi-eye" aria-hidden="true"></i></button></div></div>
+  <div class="form-actions mt-4 justify-content-md-end"><button type="submit" class="btn btn-primary">Confirm</button></div>
+</form>
 {{end}}
 
 {{define "account-verify"}}
-<section class="card shadow-sm" style="max-width: 36rem"><div class="card-body p-4">
-  <p>Buka tautan verifikasi yang dikirim ke {{.Data.Email}}.</p>
-  {{template "account-error" .Data.Error}}
-  <form method="post" action="/email/verification-notification">
-    <input type="hidden" name="_token" value="{{.CSRF}}">
-    <button class="btn btn-primary" type="submit">Kirim Ulang Tautan</button>
-  </form>
-</div></section>
+<div class="page-toolbar mb-4"><div class="page-toolbar-copy"><h2 class="h4 fw-bold mb-1">Verify Email</h2></div></div>
+<div class="mb-4 text-muted">Thanks for signing up! Before getting started, could you verify your email address by clicking on the link we just emailed to you? If you didn't receive the email, we will gladly send you another.</div>
+{{if .Flash}}<div class="alert alert-success" role="status">{{.Flash}}</div>{{end}}{{template "account-error" .Data.Error}}
+<div class="form-actions mt-4"><form method="POST" action="/email/verification-notification"><input type="hidden" name="_token" value="{{.CSRF}}"><div><button type="submit" class="btn btn-primary">Resend Verification Email</button></div></form><form method="POST" action="/logout"><input type="hidden" name="_token" value="{{.CSRF}}"><button type="submit" class="btn btn-outline-secondary">Log Out</button></form></div>
 {{end}}
 
 {{define "account-profile"}}
-<div class="d-grid gap-4" style="max-width: 42rem">
-  <section class="card shadow-sm" aria-labelledby="profile-details-title"><div class="card-body p-4">
-    <h2 class="h5 mb-3" id="profile-details-title">Informasi Profil</h2>
-    {{if eq .Data.Section "details"}}{{template "account-error" .Data.Error}}{{end}}
-    <form method="post" action="/profile">
-      <input type="hidden" name="_method" value="PATCH">
-      <input type="hidden" name="_token" value="{{.CSRF}}">
-      {{template "account-name-email" .Data}}
-      <button class="btn btn-primary" type="submit">Simpan Profil</button>
+<div class="page-toolbar mb-4"><div class="page-toolbar-copy"><h2 class="h4 fw-bold mb-1">{{if eq .User.Role "owner"}}Profile Owner{{else}}Profile Admin{{end}}</h2><p class="text-muted mb-0">{{if eq .User.Role "owner"}}Kelola informasi akun owner.{{else}}Kelola informasi akun administrator.{{end}}</p></div></div>
+<div class="card border-0 shadow-sm mb-4"><div class="card-header bg-primary text-white py-3"><h2 class="h5 mb-0">Informasi Profile</h2></div><div class="card-body p-3 p-md-4">
+  <section><div class="mb-4"><h3 class="h5 fw-bold mb-1">Informasi Akun</h3><p class="text-muted mb-0">Perbarui nama dan alamat email akun administrator.</p></div>
+    <form method="POST" action="/profile"><input type="hidden" name="_token" value="{{.CSRF}}"><input type="hidden" name="_method" value="PATCH">
+      <div class="mb-3 ui-field"><label for="name" class="form-label fw-semibold">Nama <span class="text-danger" aria-hidden="true">*</span><span class="visually-hidden">(wajib)</span></label><input id="name" name="name" type="text" class="form-control{{if eq .Data.ErrorField "name"}} is-invalid{{end}}" value="{{.Data.Name}}" required autofocus autocomplete="name">{{if eq .Data.ErrorField "name"}}<div class="text-danger mt-1" role="alert">{{.Data.Error}}</div>{{end}}</div>
+      <div class="mb-3 ui-field"><label for="email" class="form-label fw-semibold">Email <span class="text-danger" aria-hidden="true">*</span><span class="visually-hidden">(wajib)</span></label><input id="email" name="email" type="email" class="form-control{{if eq .Data.ErrorField "email"}} is-invalid{{end}}" value="{{.Data.Email}}" required autocomplete="username">{{if eq .Data.ErrorField "email"}}<div class="text-danger mt-1" role="alert">{{.Data.Error}}</div>{{end}}</div>
+      <div class="form-actions mt-4"><button type="submit" class="btn text-white px-4" style="background-color:#2563a6">Simpan Perubahan</button></div>
+      {{if eq .Flash "✓ Informasi profile berhasil diperbarui."}}<div class="alert alert-success mt-3 mb-0">{{.Flash}}</div>{{end}}
     </form>
-  </div></section>
-  <section class="card shadow-sm" aria-labelledby="profile-password-title"><div class="card-body p-4">
-    <h2 class="h5 mb-3" id="profile-password-title">Ubah Password</h2>
-    {{if eq .Data.Section "password"}}{{template "account-error" .Data.Error}}{{end}}
-    <form method="post" action="/password">
-      <input type="hidden" name="_method" value="PUT">
-      <input type="hidden" name="_token" value="{{.CSRF}}">
-      <div class="mb-3">
-        <label class="form-label" for="current-password">Password Saat Ini</label>
-        <input class="form-control" id="current-password" name="current_password" type="password" required autocomplete="current-password">
-      </div>
-      {{template "account-new-password" true}}
-      <button class="btn btn-primary" type="submit">Simpan Password</button>
+  </section>
+</div></div>
+<div class="card border-0 shadow-sm mb-4"><div class="card-header bg-primary text-white py-3"><h2 class="h5 mb-0">Ubah Password</h2></div><div class="card-body p-3 p-md-4">
+  <section><div class="mb-4"><h3 class="h5 fw-bold mb-1">Ubah Password</h3><p class="text-muted mb-0">Gunakan password yang kuat untuk menjaga keamanan akun administrator.</p></div>
+    <form method="POST" action="/password"><input type="hidden" name="_token" value="{{.CSRF}}"><input type="hidden" name="_method" value="PUT">
+      <div class="mb-3"><label for="current_password" class="form-label fw-semibold">Password Saat Ini</label><div class="input-group password-input"><input id="current_password" name="current_password" type="password" class="form-control" autocomplete="current-password"><button type="button" class="btn btn-outline-secondary password-toggle" aria-label="Tampilkan password" aria-controls="current_password" data-account-password><i class="bi bi-eye" aria-hidden="true"></i></button></div>{{if eq .Data.ErrorField "current_password"}}<div class="text-danger small mt-1">{{.Data.Error}}</div>{{end}}</div>
+      <div class="mb-3"><label for="password" class="form-label fw-semibold">Password Baru</label><div class="input-group password-input"><input id="password" name="password" type="password" class="form-control" autocomplete="new-password"><button type="button" class="btn btn-outline-secondary password-toggle" aria-label="Tampilkan password" aria-controls="password" data-account-password><i class="bi bi-eye" aria-hidden="true"></i></button></div>{{if eq .Data.ErrorField "password"}}<div class="text-danger small mt-1">{{.Data.Error}}</div>{{end}}</div>
+      <div class="mb-3"><label for="password_confirmation" class="form-label fw-semibold">Konfirmasi Password Baru</label><div class="input-group password-input"><input id="password_confirmation" name="password_confirmation" type="password" class="form-control" autocomplete="new-password"><button type="button" class="btn btn-outline-secondary password-toggle" aria-label="Tampilkan password" aria-controls="password_confirmation" data-account-password><i class="bi bi-eye" aria-hidden="true"></i></button></div></div>
+      <div class="form-actions mt-4"><button type="submit" class="btn text-white px-4" style="background-color:#2563a6">Simpan Password</button></div>
+      {{if eq .Flash "✓ Password berhasil diperbarui."}}<div class="alert alert-success mt-3 mb-0">{{.Flash}}</div>{{end}}
     </form>
-  </div></section>
-  <section class="card shadow-sm" aria-labelledby="profile-delete-title"><div class="card-body p-4">
-    <h2 class="h5 mb-3" id="profile-delete-title">Hapus Akun</h2>
-    <p>Akun Anda akan dihapus permanen.</p>
-    {{if eq .Data.Section "delete"}}{{template "account-error" .Data.Error}}{{end}}
-    <form method="post" action="/profile" data-account-confirm="Hapus akun Anda secara permanen?">
-      <input type="hidden" name="_method" value="DELETE">
-      <input type="hidden" name="_token" value="{{.CSRF}}">
-      <div class="mb-3">
-        <label class="form-label" for="delete-password">Password Saat Ini</label>
-        <input class="form-control" id="delete-password" name="password" type="password" required autocomplete="current-password">
-      </div>
-      <button class="btn btn-outline-danger" type="submit">Hapus Akun</button>
+  </section>
+</div></div>
+<div class="card border-0 shadow-sm border-danger"><div class="card-header bg-danger text-white py-3"><h2 class="h5 mb-0">Hapus Akun</h2></div><div class="card-body p-3 p-md-4">
+  <section><div class="mb-4"><h3 class="h5 fw-bold mb-1 text-danger">Hapus Akun</h3><p class="text-muted mb-0">Setelah akun dihapus, seluruh data akun tidak dapat dikembalikan.</p></div>
+    <form method="POST" action="/profile"><input type="hidden" name="_token" value="{{.CSRF}}"><input type="hidden" name="_method" value="DELETE">
+      <div class="mb-3"><label for="delete_password" class="form-label fw-semibold">Password</label><div class="input-group password-input"><input id="delete_password" name="password" type="password" class="form-control" placeholder="Masukkan password untuk konfirmasi" autocomplete="current-password"><button type="button" class="btn btn-outline-secondary password-toggle" aria-label="Tampilkan password" aria-controls="delete_password" data-account-password><i class="bi bi-eye" aria-hidden="true"></i></button></div>{{if eq .Data.ErrorField "password"}}<div class="text-danger small mt-1">{{.Data.Error}}</div>{{end}}</div>
+      <div class="form-actions"><button type="submit" class="btn btn-danger px-4" onclick="return confirm('Yakin ingin menghapus akun administrator ini?')">Hapus Akun</button></div>
     </form>
-  </div></section>
-</div>
-<script src="/assets/account.js" defer></script>
+  </section>
+</div></div>
 {{end}}
 
 {{define "account-admins"}}
-<div class="d-flex justify-content-end mb-3"><a class="btn btn-primary" href="/owner/admin/create">Tambah Admin</a></div>
-<div class="card shadow-sm"><div class="table-responsive" tabindex="0" role="region" aria-label="Daftar akun admin">
-  <table class="table align-middle mb-0">
-    <thead><tr><th scope="col">Nama</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Aksi</th></tr></thead>
+<div class="card border-0 shadow-sm"><div class="card-body p-3 p-md-4">
+  <div class="page-toolbar mb-4">
+    <div class="page-toolbar-copy"><h2 class="h5 fw-semibold mb-1">Daftar Admin</h2><p class="text-muted mb-0">Kelola akun administrator yang dapat mengakses sistem.</p></div>
+    <div class="page-toolbar-actions"><a class="btn btn-primary" href="/owner/admin/create">+ Tambah Admin</a></div>
+  </div>
+  <div class="table-responsive" tabindex="0" role="region" aria-label="Daftar akses admin">
+  <table class="table table-hover align-middle mb-0 billing-table">
+    <thead class="table-light"><tr><th class="text-center" scope="col">No.</th><th scope="col">Nama</th><th scope="col">Email</th><th scope="col">Role</th><th class="text-center" scope="col">Aksi</th></tr></thead>
     <tbody>
-      {{range .Data.Admins}}
+      {{range $i, $admin := .Data.Admins}}
       <tr>
-        <td>{{.Name}}</td><td>{{.Email}}</td><td>Admin</td>
-        <td><div class="d-flex gap-2">
-          <a class="btn btn-sm btn-outline-secondary" href="/owner/admin/{{.ID}}/edit" aria-label="Edit {{.Name}}">Edit</a>
-          <form method="post" action="/owner/admin/{{.ID}}" data-account-confirm="Hapus admin ini secara permanen?">
+        <td data-label="No.">{{add $i $.Data.Offset}}</td>
+        <td class="fw-semibold" data-label="Nama">{{$admin.Name}}</td><td data-label="Email">{{$admin.Email}}</td><td data-label="Role">Admin</td>
+        <td class="text-center" data-label="Aksi"><div class="record-actions d-flex flex-wrap justify-content-center gap-2">
+          <a class="btn btn-sm btn-outline-secondary record-action" href="/owner/admin/{{$admin.ID}}/edit" aria-label="Edit {{$admin.Name}}" title="Edit"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+          <form method="post" action="/owner/admin/{{$admin.ID}}" data-account-confirm="Yakin ingin menghapus admin ini?" class="d-inline">
             <input type="hidden" name="_method" value="DELETE">
             <input type="hidden" name="_token" value="{{$.CSRF}}">
-            <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Hapus {{.Name}}">Hapus</button>
+            <button type="submit" class="btn btn-sm btn-outline-danger record-action" aria-label="Hapus {{$admin.Name}}" title="Hapus"><i class="bi bi-trash" aria-hidden="true"></i></button>
           </form>
         </div></td>
       </tr>
       {{else}}
-      <tr><td colspan="4" class="text-center text-body-secondary py-4">Belum ada akun admin.</td></tr>
+      <tr><td colspan="5" class="text-center text-muted py-4">Belum ada akun Admin.</td></tr>
       {{end}}
     </tbody>
   </table>
 </div></div>
-{{if or .Data.Previous .Data.Next}}
-<nav class="d-flex align-items-center gap-3 mt-3" aria-label="Halaman daftar admin">
-  {{if .Data.Previous}}<a class="btn btn-outline-secondary btn-sm" href="?page={{.Data.Previous}}">Sebelumnya</a>{{end}}
-  <span>Halaman {{.Data.Page}}</span>
-  {{if .Data.Next}}<a class="btn btn-outline-secondary btn-sm" href="?page={{.Data.Next}}">Berikutnya</a>{{end}}
+{{if gt .Data.Last 1}}
+<nav class="d-flex flex-wrap gap-3 justify-content-between mt-4" aria-label="Pagination Navigation">
+  <div class="d-flex justify-content-between flex-fill d-md-none">
+    <ul class="pagination w-100 justify-content-between gap-2 mb-0">
+      {{if .Data.Previous}}<li class="page-item"><a class="page-link" href="?page={{.Data.Previous}}" rel="prev">« Previous</a></li>{{else}}<li class="page-item disabled" aria-disabled="true"><span class="page-link">« Previous</span></li>{{end}}
+      {{if .Data.Next}}<li class="page-item"><a class="page-link" href="?page={{.Data.Next}}" rel="next">Next »</a></li>{{else}}<li class="page-item disabled" aria-disabled="true"><span class="page-link">Next »</span></li>{{end}}
+    </ul>
+  </div>
+  <div class="d-none flex-md-fill d-md-flex flex-wrap gap-3 align-items-md-center justify-content-md-between">
+    <div><p class="small text-muted mb-0">Showing <span class="fw-semibold">{{.Data.FirstItem}}</span> to <span class="fw-semibold">{{.Data.LastItem}}</span> of <span class="fw-semibold">{{.Data.Total}}</span> results</p></div>
+    <div><ul class="pagination flex-wrap gap-1 mb-0">
+      {{if .Data.Previous}}<li class="page-item"><a class="page-link" href="?page={{.Data.Previous}}" rel="prev" aria-label="Previous">&lsaquo;</a></li>{{else}}<li class="page-item disabled" aria-disabled="true" aria-label="Previous"><span class="page-link" aria-hidden="true">&lsaquo;</span></li>{{end}}
+      {{range .Data.PageNumbers}}{{if .Gap}}<li class="page-item disabled" aria-disabled="true"><span class="page-link">…</span></li>{{else if .Current}}<li class="page-item active" aria-current="page"><span class="page-link">{{.Number}}</span></li>{{else}}<li class="page-item"><a class="page-link" href="?page={{.Number}}">{{.Number}}</a></li>{{end}}{{end}}
+      {{if .Data.Next}}<li class="page-item"><a class="page-link" href="?page={{.Data.Next}}" rel="next" aria-label="Next">&rsaquo;</a></li>{{else}}<li class="page-item disabled" aria-disabled="true" aria-label="Next"><span class="page-link" aria-hidden="true">&rsaquo;</span></li>{{end}}
+    </ul></div>
+  </div>
 </nav>
 {{end}}
 <script src="/assets/account.js" defer></script>
 {{end}}
 
 {{define "account-admin-form"}}
-<section class="card shadow-sm" style="max-width: 42rem"><div class="card-body p-4">
-  {{template "account-error" .Data.Error}}
-  <form method="post" action="/owner/admin{{if .Data.ID}}/{{.Data.ID}}{{end}}">
-    <input type="hidden" name="_token" value="{{.CSRF}}">
-    {{if .Data.ID}}<input type="hidden" name="_method" value="PUT">{{end}}
-    {{template "account-name-email" .Data}}
-    {{template "account-new-password" (not .Data.ID)}}
-    <div class="d-flex flex-wrap gap-2">
-      <button class="btn btn-primary" type="submit">Simpan Admin</button>
-      <a class="btn btn-outline-secondary" href="/owner/admin">Kembali</a>
-    </div>
+<div class="card border-0 shadow-sm"><div class="card-body p-3 p-md-4">
+  <div class="page-toolbar mb-4"><div class="page-toolbar-copy"><h2 class="h5 fw-semibold mb-1">{{if .Data.ID}}Edit Admin{{else}}Tambah Admin{{end}}</h2><p class="text-muted mb-0">{{if .Data.ID}}Ubah informasi akun administrator.{{else}}Tambahkan akun administrator baru ke dalam sistem.{{end}}</p></div></div>
+  <form method="POST" action="/owner/admin{{if .Data.ID}}/{{.Data.ID}}{{end}}"><input type="hidden" name="_token" value="{{.CSRF}}">{{if .Data.ID}}<input type="hidden" name="_method" value="PUT">{{end}}
+    <div class="mb-3 ui-field"><label for="name" class="form-label fw-semibold">Nama{{if .Data.ID}} <span class="text-danger" aria-hidden="true">*</span><span class="visually-hidden">(wajib)</span>{{end}}</label><input type="text" id="name" name="name" value="{{.Data.Name}}" class="form-control{{if eq .Data.ErrorField "name"}} is-invalid{{end}}"{{if not .Data.ID}} placeholder="Masukkan nama admin"{{else}} required{{end}}>{{if eq .Data.ErrorField "name"}}<div class="text-danger mt-1" role="alert">{{.Data.Error}}</div>{{end}}</div>
+    <div class="mb-3 ui-field"><label for="email" class="form-label fw-semibold">Email{{if .Data.ID}} <span class="text-danger" aria-hidden="true">*</span><span class="visually-hidden">(wajib)</span>{{end}}</label><input type="email" id="email" name="email" value="{{.Data.Email}}" class="form-control{{if eq .Data.ErrorField "email"}} is-invalid{{end}}"{{if not .Data.ID}} placeholder="Masukkan email admin"{{else}} required{{end}}>{{if eq .Data.ErrorField "email"}}<div class="text-danger mt-1" role="alert">{{.Data.Error}}</div>{{end}}</div>
+    {{if .Data.ID}}
+    <div class="mb-3"><label for="password" class="form-label fw-semibold">Password Baru <span class="text-muted fw-normal">(opsional)</span></label><div class="input-group password-input"><input id="password" name="password" type="password" class="form-control" placeholder="Kosongkan jika tidak diubah" autocomplete="new-password"><button type="button" class="btn btn-outline-secondary password-toggle" aria-label="Tampilkan password" aria-controls="password" data-account-password><i class="bi bi-eye" aria-hidden="true"></i></button></div>{{if eq .Data.ErrorField "password"}}<div class="text-danger small mt-1">{{.Data.Error}}</div>{{end}}</div>
+    <div class="mb-4"><label for="password_confirmation" class="form-label fw-semibold">Konfirmasi Password Baru</label><div class="input-group password-input"><input id="password_confirmation" name="password_confirmation" type="password" class="form-control" placeholder="Ulangi password baru" autocomplete="new-password"><button type="button" class="btn btn-outline-secondary password-toggle" aria-label="Tampilkan password" aria-controls="password_confirmation" data-account-password><i class="bi bi-eye" aria-hidden="true"></i></button></div></div>
+    <div class="form-actions justify-content-md-end"><a href="/owner/admin" class="btn btn-outline-secondary">Batal</a><button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>Simpan Perubahan</button></div>
+    {{else}}
+    <div class="mb-3"><label for="password" class="form-label fw-semibold">Password</label><div class="input-group password-input"><input id="password" name="password" type="password" class="form-control{{if eq .Data.ErrorField "password"}} is-invalid{{end}}" placeholder="Masukkan password" autocomplete="new-password"><button type="button" class="btn btn-outline-secondary password-toggle" aria-label="Tampilkan password" aria-controls="password" data-account-password><i class="bi bi-eye" aria-hidden="true"></i></button></div>{{if eq .Data.ErrorField "password"}}<div class="text-danger small mt-1">{{.Data.Error}}</div>{{end}}</div>
+    <div class="mb-4"><label for="password_confirmation" class="form-label fw-semibold">Konfirmasi Password</label><div class="input-group password-input"><input id="password_confirmation" name="password_confirmation" type="password" class="form-control" placeholder="Ulangi password" autocomplete="new-password"><button type="button" class="btn btn-outline-secondary password-toggle" aria-label="Tampilkan password" aria-controls="password_confirmation" data-account-password><i class="bi bi-eye" aria-hidden="true"></i></button></div></div>
+    <div class="form-actions"><a href="/owner/admin" class="btn btn-outline-secondary">Kembali</a><button type="submit" class="btn btn-primary">Simpan Admin</button></div>
+    {{end}}
   </form>
-</div></section>
+</div></div>
 {{end}}
 
 {{define "account-name-email"}}

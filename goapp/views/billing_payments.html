@@ -1,12 +1,28 @@
 {{define "billing-pages"}}
-{{if or .Prev .Next}}
-<nav class="mt-3" aria-label="Halaman tagihan">
-  <ul class="pagination flex-wrap">
-    {{if .Prev}}<li class="page-item"><a class="page-link" href="{{.Prev}}" rel="prev">Sebelumnya</a></li>{{end}}
-    <li class="page-item active"><span class="page-link" aria-current="page">{{.Page}} / {{.Last}}</span></li>
-    {{if .Next}}<li class="page-item"><a class="page-link" href="{{.Next}}" rel="next">Berikutnya</a></li>{{end}}
-  </ul>
+{{if .HasPages}}
+<nav class="d-flex flex-wrap gap-3 justify-content-between" aria-label="Pagination Navigation">
+  <div class="d-flex justify-content-between flex-fill d-md-none"><ul class="pagination w-100 justify-content-between gap-2 mb-0">
+    {{if .Prev}}<li class="page-item"><a class="page-link" href="{{.Prev}}" rel="prev">Previous</a></li>{{else}}<li class="page-item disabled" aria-disabled="true"><span class="page-link">Previous</span></li>{{end}}
+    {{if .Next}}<li class="page-item"><a class="page-link" href="{{.Next}}" rel="next">Next</a></li>{{else}}<li class="page-item disabled" aria-disabled="true"><span class="page-link">Next</span></li>{{end}}
+  </ul></div>
+  <div class="d-none flex-md-fill d-md-flex flex-wrap gap-3 align-items-md-center justify-content-md-between">
+    <div><p class="small text-muted mb-0">Showing <span class="fw-semibold">{{.FirstItem}}</span> to <span class="fw-semibold">{{.LastItem}}</span> of <span class="fw-semibold">{{.Total}}</span> results</p></div>
+    <div><ul class="pagination flex-wrap gap-1 mb-0">
+      {{if .Prev}}<li class="page-item"><a class="page-link" href="{{.Prev}}" rel="prev" aria-label="Previous">&lsaquo;</a></li>{{else}}<li class="page-item disabled" aria-disabled="true" aria-label="Previous"><span class="page-link" aria-hidden="true">&lsaquo;</span></li>{{end}}
+      {{range .Links}}{{if .Gap}}<li class="page-item disabled" aria-disabled="true"><span class="page-link">…</span></li>{{else if .Current}}<li class="page-item active" aria-current="page"><span class="page-link">{{.Number}}</span></li>{{else}}<li class="page-item"><a class="page-link" href="{{.URL}}">{{.Number}}</a></li>{{end}}{{end}}
+      {{if .Next}}<li class="page-item"><a class="page-link" href="{{.Next}}" rel="next" aria-label="Next">&rsaquo;</a></li>{{else}}<li class="page-item disabled" aria-disabled="true" aria-label="Next"><span class="page-link" aria-hidden="true">&rsaquo;</span></li>{{end}}
+    </ul></div>
+  </div>
 </nav>
+{{end}}
+{{end}}
+
+{{define "billing-simple-pages"}}
+{{if .HasPages}}
+<nav role="navigation" aria-label="Pagination Navigation"><ul class="pagination">
+  {{if .Prev}}<li class="page-item"><a class="page-link" href="{{.Prev}}" rel="prev">« Previous</a></li>{{else}}<li class="page-item disabled" aria-disabled="true"><span class="page-link">« Previous</span></li>{{end}}
+  {{if .Next}}<li class="page-item"><a class="page-link" href="{{.Next}}" rel="next">Next »</a></li>{{else}}<li class="page-item disabled" aria-disabled="true"><span class="page-link">Next »</span></li>{{end}}
+</ul></nav>
 {{end}}
 {{end}}
 
@@ -31,99 +47,80 @@
 {{define "billing-list"}}
 {{$data := .Data}}
 {{if eq $data.Mode "all"}}
-<div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
-  <p class="text-muted mb-0">Periode berjalan: {{$data.Period}} {{$data.Year}}</p>
-  <div class="d-flex flex-wrap gap-2">
-    <form action="/payments/generate-monthly" method="post">
-      <input type="hidden" name="_token" value="{{.CSRF}}">
-      <button type="submit" class="btn btn-primary">Generate Tagihan Bulanan</button>
-    </form>
-    <a href="/payments/create" class="btn btn-outline-primary">Tambah Payment</a>
+{{if .Flash}}<div class="alert alert-success alert-dismissible fade show" role="alert">{{.Flash}}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{{end}}
+{{if .ErrorFlash}}<div class="alert alert-danger alert-dismissible fade show" role="alert">{{.ErrorFlash}}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{{end}}
+<div class="page-toolbar mb-4">
+  <div class="page-toolbar-copy"><p class="text-muted mb-0">Kelola tagihan dan pembayaran customer.</p></div>
+  <div class="page-toolbar-actions">
+    <form action="/payments/generate-monthly" method="POST"><input type="hidden" name="_token" value="{{.CSRF}}"><button type="submit" class="btn btn-primary"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Generate Tagihan Bulanan</button></form>
+    <a href="/payments/create" class="btn btn-outline-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Tambah Payment</a>
   </div>
 </div>
+{{else if eq $data.Mode "belum_bayar"}}
+<div class="py-3">
+  <div class="page-toolbar mb-4"><div class="page-toolbar-copy"><h2 class="h4 fw-bold mb-1">Tagihan Belum Dibayar</h2><p class="text-muted mb-0">Semua tagihan belum dibayar, terurut dari periode paling lama.</p></div><div class="page-toolbar-actions"><a href="/payments" class="btn btn-outline-secondary">Semua tagihan</a></div></div>
+  <div class="row g-3 mb-4"><div class="col-md-4"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-muted">Jumlah tagihan</div><strong class="fs-4">{{$data.Total}}</strong></div></div></div><div class="col-md-4"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-muted">Total nominal</div><strong class="fs-4">{{$data.TotalAmount}}</strong></div></div></div></div>
+{{else}}
+<div class="py-3">
+  <div class="page-toolbar mb-4"><div class="page-toolbar-copy"><h2 class="h4 fw-bold mb-1">Tagihan Lunas</h2><p class="text-muted mb-0">Daftar tagihan yang sudah dibayar, diurutkan dari pembayaran terbaru.</p></div></div>
 {{end}}
-<nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Status tagihan">
-  <a href="/payments" class="btn btn-sm {{if eq $data.Mode "all"}}btn-primary{{else}}btn-outline-secondary{{end}}" {{if eq $data.Mode "all"}}aria-current="page"{{end}}>Semua tagihan</a>
-  <a href="/payments/unpaid" class="btn btn-sm {{if eq $data.Mode "belum_bayar"}}btn-primary{{else}}btn-outline-secondary{{end}}" {{if eq $data.Mode "belum_bayar"}}aria-current="page"{{end}}>Belum Bayar</a>
-  <a href="/payments/paid" class="btn btn-sm {{if eq $data.Mode "lunas"}}btn-primary{{else}}btn-outline-secondary{{end}}" {{if eq $data.Mode "lunas"}}aria-current="page"{{end}}>Sudah Bayar</a>
-</nav>
-{{if eq $data.Mode "belum_bayar"}}
-<div class="row g-3 mb-3">
-  <div class="col-sm-6"><div class="card h-100"><div class="card-body">
-    <div class="text-muted">Jumlah tagihan</div><strong>{{$data.Total}}</strong>
-  </div></div></div>
-  <div class="col-sm-6"><div class="card h-100"><div class="card-body">
-    <div class="text-muted">Total tunggakan</div><strong>{{$data.TotalAmount}}</strong>
-  </div></div></div>
-</div>
+{{if ne $data.Mode "all"}}
+{{if eq $data.Mode "lunas"}}{{if .Flash}}<div class="alert alert-success" role="status">{{.Flash}}</div>{{end}}{{end}}
 {{end}}
-<form action="{{.Path}}" method="get" class="card card-body mb-3">
-  <label for="billing-search" class="form-label">Cari Nama Customer</label>
-  <div class="row g-2">
-    <div class="col-md">
-      <div class="input-group">
-        <span class="input-group-text" aria-hidden="true"><i class="bi bi-search"></i></span>
-        <input name="search" id="billing-search" type="text" inputmode="search" class="form-control" value="{{$data.Search}}" maxlength="255">
-      </div>
+<div class="card border-0 shadow-sm mb-4"><div class="card-body">
+  <form method="GET" action="{{.Path}}">
+    {{if eq $data.Mode "belum_bayar"}}
+    <div class="mb-3"><div class="dropdown"><button class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">Filter Bulan{{if and $data.FilterActive $data.SelectedMonthCount}} <span class="badge bg-primary ms-1">{{$data.SelectedMonthCount}}</span>{{end}}</button><div class="dropdown-menu filter-menu p-3 shadow">
+      <div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" name="filter_active" value="1" id="unpaid_filter_active"{{if $data.FilterActive}} checked{{end}} onchange="document.getElementById('unpaid_months').hidden = !this.checked"><label class="form-check-label fw-semibold" for="unpaid_filter_active">Aktifkan Filter Bulan</label></div><hr>
+      <div id="unpaid_months"{{if not $data.FilterActive}} hidden{{end}}><p class="small text-muted mb-2">Pilih satu atau beberapa bulan:</p><div class="row">{{range $i, $month := $data.Months}}<div class="col-6 mb-2"><div class="form-check"><input class="form-check-input" type="checkbox" name="months[]" value="{{$month.Name}}" id="unpaid_month_{{$i}}"{{if $month.Selected}} checked{{end}}><label class="form-check-label" for="unpaid_month_{{$i}}">{{$month.Name}}</label></div></div>{{end}}</div><hr><div class="form-actions justify-content-end"><a href="/payments/unpaid" class="btn btn-sm btn-light">Reset</a><button type="submit" class="btn btn-sm btn-primary">Terapkan</button></div></div>
+    </div></div></div>
+    {{end}}
+    <div class="row align-items-end">
+      <div class="col-md-8"><label for="search" class="form-label fw-semibold">Cari Nama Customer</label><div class="input-group"><span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span><input type="text" id="search" name="search" value="{{$data.Search}}" class="form-control" placeholder="Ketik nama customer..."></div></div>
+      <div class="col-md-4 mt-3 mt-md-0"><div class="form-actions customer-search-actions"><button type="submit" class="btn btn-primary"><i class="bi bi-search me-1" aria-hidden="true"></i> Cari</button>{{if or $data.Search (eq $data.Mode "belum_bayar")}}<a class="btn btn-outline-secondary" href="{{.Path}}">Reset</a>{{end}}</div></div>
     </div>
-    <div class="col-12 col-md-auto d-flex gap-2 customer-search-actions">
-      <button type="submit" class="btn btn-primary flex-fill">Cari</button>
-      <a href="{{.Path}}" class="btn btn-outline-secondary flex-fill">Reset</a>
-    </div>
-  </div>
-  {{if eq $data.Mode "belum_bayar"}}
-  <details class="mt-3">
-    <summary class="btn btn-outline-secondary" role="button" aria-label="Filter Bulan">Filter Bulan{{if $data.FilterActive}} · Aktif{{end}}</summary>
-    <div class="border rounded p-3 mt-2 filter-menu">
-      <label class="form-check mb-3">
-        <input class="form-check-input" type="checkbox" name="filter_active" value="1" {{if $data.FilterActive}}checked{{end}}>
-        <span class="form-check-label">Aktifkan Filter Bulan</span>
-      </label>
-      {{template "billing-month-checks" $data.Months}}
-      <div class="d-flex gap-2 mt-3">
-        <button type="submit" class="btn btn-sm btn-primary">Terapkan</button>
-        <a href="{{.Path}}" class="btn btn-sm btn-outline-secondary">Reset</a>
-      </div>
-    </div>
-  </details>
-  {{end}}
-</form>
+  </form>
+</div></div>
+{{if ne $data.Mode "all"}}</div>{{end}}
 
-<div class="card">
+<div class="card border-0 shadow-sm">
+  {{if eq $data.Mode "all"}}<div class="card-body p-0">{{end}}
   <div class="table-responsive rounded" tabindex="0" role="region" aria-label="{{if eq $data.Mode "all"}}Daftar payment{{else if eq $data.Mode "lunas"}}Daftar tagihan lunas{{else}}Tagihan belum dibayar{{end}}">
-    <p class="table-scroll-hint d-md-none small text-muted px-3 py-2 mb-0">Geser tabel ke samping untuk melihat kolom lainnya.</p>
+    <p class="table-scroll-hint d-md-none small text-muted mb-0 px-3 py-2"><i class="bi bi-arrows me-1" aria-hidden="true"></i>Geser tabel ke samping untuk melihat kolom lainnya.</p>
     <table class="table table-hover align-middle mb-0 billing-table">
       <thead class="table-light"><tr>
-        <th scope="col">No.</th>
-        <th scope="col">Pelanggan</th>
+        <th scope="col" class="{{if eq $data.Mode "all"}}px-4 py-3 text-center{{else}}text-center{{end}}">No.</th>
+        <th scope="col">{{if eq $data.Mode "all"}}Customer{{else}}Pelanggan{{end}}</th>
         <th scope="col">{{if eq $data.Mode "all"}}Paket{{else}}No. tagihan{{end}}</th>
         <th scope="col">Periode</th>
-        <th scope="col" class="text-end">{{if eq $data.Mode "all"}}Tagihan{{else}}Nominal{{end}}</th>
+        <th scope="col"{{if ne $data.Mode "all"}} class="text-end"{{end}}>{{if eq $data.Mode "all"}}Tagihan{{else}}Nominal{{end}}</th>
+        {{if eq $data.Mode "lunas"}}<th scope="col">Tanggal Bayar</th>{{end}}
         <th scope="col">Status</th>
-        {{if ne $data.Mode "belum_bayar"}}<th scope="col">Tanggal Bayar</th>{{end}}
+        {{if eq $data.Mode "all"}}<th scope="col">Tanggal Bayar</th>{{end}}
         <th scope="col">Aksi</th>
       </tr></thead>
       <tbody>
         {{range $data.Rows}}
         <tr>
           <td data-label="No.">{{.Number}}</td>
-          <td data-label="Pelanggan"><strong class="text-break">{{.Customer}}</strong>{{if ne $data.Mode "lunas"}}<div class="small text-muted">{{.CustomerCode}}</div>{{end}}</td>
+          <td data-label="{{if eq $data.Mode "all"}}Customer{{else}}Pelanggan{{end}}"><strong class="text-break">{{.Customer}}</strong>{{if ne $data.Mode "lunas"}}<div class="small text-muted">{{.CustomerCode}}</div>{{end}}</td>
           {{if eq $data.Mode "all"}}
-          <td data-label="Paket"><span class="package-name">{{if .Package}}{{.Package}}{{else}}—{{end}}</span>{{if .Speed}}<div class="small text-muted">{{.Speed}}</div>{{end}}</td>
+          <td data-label="Paket">{{if .Package}}<span class="package-name">{{.Package}}</span>{{if .Speed}}<div class="small text-muted">{{.Speed}}</div>{{end}}{{else}}<span class="text-muted">-</span>{{end}}</td>
           {{else}}
           <td data-label="No. tagihan">{{.ID}}</td>
           {{end}}
-          <td data-label="Periode" class="text-nowrap">{{if .Period}}{{.Period}} {{.Year}}{{else}}—{{end}}</td>
-          <td data-label="{{if eq $data.Mode "all"}}Tagihan{{else}}Nominal{{end}}" class="text-end text-nowrap">{{money .Amount}}</td>
+          <td data-label="Periode">{{if .Period}}{{.Period}} {{.Year}}{{else}}<span class="text-muted">-</span>{{end}}</td>
+          <td data-label="{{if eq $data.Mode "all"}}Tagihan{{else}}Nominal{{end}}">{{if eq $data.Mode "all"}}<strong class="text-primary">{{money .Amount}}</strong>{{else}}{{money .Amount}}{{end}}</td>
+          {{if eq $data.Mode "lunas"}}<td data-label="Tanggal Bayar">{{dateSlash .PaidOn}}</td>{{end}}
           <td data-label="Status">{{template "billing-status" .Status}}</td>
-          {{if ne $data.Mode "belum_bayar"}}<td data-label="Tanggal Bayar" class="text-nowrap">{{date .PaidOn}}</td>{{end}}
+          {{if eq $data.Mode "all"}}<td data-label="Tanggal Bayar">{{if .PaidOn}}{{date .PaidOn}}{{else}}<span class="text-muted">-</span>{{end}}</td>{{end}}
           <td data-label="Aksi">
             {{if .ID}}
             <div class="record-actions">
               <a class="btn btn-sm btn-outline-primary record-action" href="{{printf "/payments/%d%s" .ID $data.ActionQuery}}" aria-label="Detail" title="Detail"><i class="bi bi-eye" aria-hidden="true"></i></a>
               {{if ne $data.Mode "lunas"}}
               <a class="btn btn-sm btn-outline-secondary record-action" href="{{printf "/payments/%d/edit%s" .ID $data.ActionQuery}}" aria-label="Edit" title="Edit"><i class="bi bi-pencil" aria-hidden="true"></i></a>
-              <form action="{{printf "/payments/%d%s" .ID $data.ActionQuery}}" method="post" onsubmit="return confirm('Hapus tagihan ini?')">
+              <form action="{{printf "/payments/%d%s" .ID $data.ActionQuery}}" method="post" onsubmit="return confirm('{{if eq $data.Mode "all"}}Yakin ingin menghapus pembayaran ini?{{else}}Hapus tagihan ini?{{end}}')">
                 <input type="hidden" name="_token" value="{{$.CSRF}}">
                 <input type="hidden" name="_method" value="DELETE">
                 <button type="submit" class="btn btn-sm btn-outline-danger record-action" aria-label="Hapus" title="Hapus"><i class="bi bi-trash" aria-hidden="true"></i></button>
@@ -134,162 +131,137 @@
           </td>
         </tr>
         {{else}}
-        <tr><td class="text-center text-muted p-4" colspan="{{if eq $data.Mode "belum_bayar"}}7{{else}}8{{end}}">Tidak ada tagihan yang ditemukan.</td></tr>
+        <tr><td class="text-center py-5" colspan="{{if eq $data.Mode "belum_bayar"}}7{{else}}8{{end}}">
+          {{if eq $data.Mode "belum_bayar"}}<div class="empty-state text-center py-4 px-3"><p class="fw-semibold mb-1">Tidak ada tagihan belum dibayar</p><p class="text-muted mb-3">Ubah filter atau tampilkan semua periode.</p><a class="btn btn-sm btn-outline-primary mt-2" href="/payments/unpaid">Hapus filter</a></div>
+          {{else if eq $data.Mode "lunas"}}<div class="empty-state text-center py-4 px-3"><p class="fw-semibold mb-1">Tidak ada tagihan lunas</p><p class="text-muted mb-3">{{if $data.Search}}Coba nama pelanggan yang lain.{{else}}Tagihan akan muncul di sini setelah dibayar.{{end}}</p></div>
+          {{else}}<div class="empty-state text-center py-4 px-3"><p class="fw-semibold mb-1">Belum ada customer</p><p class="text-muted mb-3">Belum ada customer yang memiliki paket.</p></div>{{end}}
+        </td></tr>
         {{end}}
       </tbody>
     </table>
   </div>
+  {{if eq $data.Mode "all"}}</div>{{end}}
+  {{if eq $data.Mode "all"}}{{if $data.Pages.HasPages}}<div class="card-footer bg-white border-0 py-3"><div class="payment-pagination">{{template "billing-pages" $data.Pages}}</div></div>{{end}}{{else}}<div class="card-body">{{template "billing-simple-pages" $data.Pages}}</div>{{end}}
 </div>
-{{template "billing-pages" $data.Pages}}
 {{end}}
 
 {{define "billing-detail"}}
 {{$data := .Data}}
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-  <p class="text-muted mb-0">{{$data.Period}} {{$data.Year}}</p>
-  <a href="{{$data.BackURL}}" class="btn btn-outline-secondary">Kembali</a>
+<div class="page-toolbar mb-4">
+  <div class="page-toolbar-copy"><h2 class="h4 fw-bold mb-1">Tagihan #{{$data.ID}}</h2><p class="text-muted mb-0">{{$data.Period}} {{$data.Year}}</p></div>
+  <div class="page-toolbar-actions"><a href="{{$data.BackURL}}" class="btn btn-outline-secondary">Kembali</a></div>
 </div>
 <section class="card border-0 shadow-sm" aria-labelledby="billing-details-title">
   <div class="card-body p-3 p-sm-4">
     <h2 id="billing-details-title" class="h5 fw-bold mb-3">Informasi Tagihan</h2>
-    <dl class="row g-3">
-      <div class="col-sm-6"><dt>Pelanggan</dt><dd class="mb-0"><a href="/customers/{{$data.CustomerID}}">{{$data.Customer}}</a><div class="small text-muted">{{$data.CustomerCode}}</div></dd></div>
-      <div class="col-sm-6"><dt>Paket pada Tagihan</dt><dd class="mb-0">{{if $data.Package}}{{$data.Package}}{{else}}—{{end}}</dd></div>
-      <div class="col-sm-6"><dt>Nominal Tagihan</dt><dd class="fw-bold text-primary mb-0">{{money $data.Amount}}</dd></div>
-      <div class="col-sm-6"><dt>Status</dt><dd class="mb-0">{{template "billing-status" $data.Status}}</dd></div>
+    <dl class="row g-3 mb-0">
+      <div class="col-sm-6"><dt class="text-muted">Pelanggan</dt><dd class="mb-0"><a href="/customers/{{$data.CustomerID}}" class="fw-semibold">{{$data.Customer}}</a><div class="small text-muted">{{$data.CustomerCode}}</div></dd></div>
+      <div class="col-sm-6"><dt class="text-muted">Paket pada Tagihan</dt><dd class="mb-0">{{if $data.Package}}{{$data.Package}}{{else}}-{{end}}</dd></div>
+      <div class="col-sm-6"><dt class="text-muted">Nominal Tagihan</dt><dd class="fw-bold text-primary mb-0">{{money $data.Amount}}</dd></div>
+      <div class="col-sm-6"><dt class="text-muted">Status</dt><dd class="mb-0">{{template "billing-status" $data.Status}}</dd></div>
       <div class="col-sm-6"><dt>Tanggal Bayar</dt><dd class="mb-0">{{date $data.PaidOn}}</dd></div>
     </dl>
     <div class="border-top pt-3 d-flex flex-wrap gap-2 form-actions">
-      <a href="{{printf "/payments/%d/edit%s" $data.ID $data.ActionQuery}}" class="btn btn-outline-secondary">Edit Payment</a>
+      <a href="{{printf "/payments/%d/edit%s" $data.ID $data.ActionQuery}}" class="btn btn-outline-secondary d-inline-flex align-items-center justify-content-center">Edit Payment</a>
       <form method="post" action="{{printf "/payments/%d%s" $data.ID $data.ActionQuery}}" data-payment-id="{{$data.ID}}" onsubmit="return confirm('Yakin ingin menghapus tagihan #' + this.dataset.paymentId + '?')">
         <input type="hidden" name="_token" value="{{.CSRF}}">
         <input type="hidden" name="_method" value="DELETE">
-        <button type="submit" class="btn btn-outline-danger">Hapus Payment</button>
+        <button type="submit" class="btn btn-outline-danger d-inline-flex align-items-center justify-content-center">Hapus Payment</button>
       </form>
     </div>
-    {{if eq $data.Status "belum_bayar"}}
-    <a href="{{$data.RecordURL}}" class="btn btn-primary mt-2">Catat Pembayaran</a>
-    {{end}}
   </div>
 </section>
 {{end}}
 
 {{define "billing-form"}}
 {{$data := .Data}}
-<section class="card border-0 shadow-sm">
-  <div class="card-body p-3 p-sm-4">
-    <h2 class="h5 mb-3">Data Tagihan</h2>
-    {{if $data.Errors}}
-    <div role="alert" class="alert alert-danger">
-      <ul class="mb-0">{{range $data.Errors}}<li>{{.}}</li>{{end}}</ul>
-    </div>
-    {{end}}
-    <form method="post" id="billing-form" action="{{if $data.ID}}{{printf "/payments/%d%s" $data.ID $data.ActionQuery}}{{else}}/payments{{end}}">
-      <input type="hidden" name="_token" value="{{.CSRF}}">
-      {{if $data.ID}}<input type="hidden" name="_method" value="PUT">{{end}}
-      <div class="row g-3">
-        <div class="col-md-6">
-          <label for="customer_search" class="form-label">Cari pelanggan</label>
-          <input type="search" id="customer_search" autocomplete="off" class="form-control" placeholder="Nama atau kode pelanggan" aria-controls="customer_results">
-          <div class="list-group my-1" id="customer_results"></div>
-          <label for="billing-customer" class="form-label mt-2">Pelanggan</label>
-          <select id="billing-customer" name="customer_id" class="form-select" required>
-            <option value="">Pilih pelanggan</option>
-            {{range $data.Customers}}
-            <option value="{{.ID}}" data-package="{{.PackageID}}" data-amount="{{.Amount}}" {{if eq .ID $data.CustomerID}}selected{{end}}>{{.Name}} · {{.Code}}</option>
-            {{end}}
-          </select>
-        </div>
-        <div class="col-md-6">
-          <label for="package_id" class="form-label">Paket Internet</label>
-          <select id="package_id" class="form-select" name="package_id" required>
-            <option value="">Pilih paket</option>
-            {{range $data.Packages}}
-            <option value="{{.ID}}" data-amount="{{.Amount}}" {{if eq .ID $data.PackageID}}selected{{end}}>{{.Name}} · {{money .Amount}}</option>
-            {{end}}
-          </select>
-        </div>
-        <div class="col-sm-6">
-          <label for="billing-period" class="form-label">Periode</label>
-          <select id="billing-period" name="periode" class="form-select" required>
-            <option value="">Pilih bulan</option>
-            {{range $data.Months}}<option value="{{.Name}}" {{if .Selected}}selected{{end}}>{{.Name}}</option>{{end}}
-          </select>
-        </div>
-        <div class="col-sm-6">
-          <label for="billing-year" class="form-label">Tahun</label>
-          <input type="number" id="billing-year" name="tahun" class="form-control" min="2020" max="2100" value="{{if $data.Year}}{{$data.Year}}{{end}}" required>
-        </div>
-        <div class="col-sm-6">
-          <label for="billing-amount" class="form-label">Jumlah Tagihan</label>
-          <input type="number" id="billing-amount" name="jumlah_tagihan" class="form-control" min="0" max="9999999999.99" step="0.01" value="{{$data.Amount}}" required>
-        </div>
-        <div class="col-sm-6">
-          <label for="status" class="form-label">Status</label>
-          <select id="status" name="status" class="form-select" required>
-            <option value="belum_bayar" {{if eq $data.Status "belum_bayar"}}selected{{end}}>Belum Bayar</option>
-            <option value="lunas" {{if eq $data.Status "lunas"}}selected{{end}}>Lunas</option>
-          </select>
-        </div>
-        <div class="col-sm-6">
-          <label for="tanggal_bayar" class="form-label">Tanggal Bayar</label>
-          <input type="date" id="tanggal_bayar" name="tanggal_bayar" class="form-control" value="{{$data.PaidOn}}" {{if eq $data.Status "lunas"}}required{{else}}disabled{{end}}>
-        </div>
-        <div class="col-12 d-flex gap-2 justify-content-end">
-          <a href="{{$data.BackURL}}" class="btn btn-outline-secondary">Kembali</a>
-          <button type="submit" class="btn btn-primary">Simpan</button>
-        </div>
-      </div>
-    </form>
+<div class="container-fluid">
+  <div class="page-toolbar mb-4">
+    <div class="page-toolbar-copy"><h2 class="h4 fw-bold mb-1">{{if $data.ID}}Edit Payment{{else}}Tambah Payment{{end}}</h2><p class="text-muted mb-0">{{if $data.ID}}Ubah data tagihan dan pembayaran customer.{{else}}Tambahkan tagihan pembayaran customer.{{end}}</p></div>
+    <div class="page-toolbar-actions"><a href="{{$data.BackURL}}" class="btn btn-outline-secondary">← Kembali</a></div>
   </div>
-</section>
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-primary text-white"><h5 class="mb-0">Data Tagihan</h5></div>
+    <div class="card-body">
+      {{if $data.Errors}}<div class="alert alert-danger"><strong>Terjadi kesalahan:</strong><ul class="mb-0 mt-2">{{range $data.Errors}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
+      <form method="post" id="billing-form" action="{{if $data.ID}}{{printf "/payments/%d%s" $data.ID $data.ActionQuery}}{{else}}/payments{{end}}">
+        <input type="hidden" name="_token" value="{{.CSRF}}">{{if $data.ID}}<input type="hidden" name="_method" value="PUT">{{end}}
+        <div class="mb-4">
+          <label class="form-label fw-semibold">Customer</label>
+          {{if $data.ID}}<input type="text" id="customer_search" class="form-control" value="{{$data.Customer}} ({{$data.CustomerCode}})" readonly><input type="hidden" name="customer_id" id="customer_id" value="{{$data.CustomerID}}"><small class="text-muted">Customer pada payment ini tidak diubah.</small>
+          {{else}}<input type="text" id="customer_search" class="form-control" placeholder="Ketik nama atau kode customer..." autocomplete="off"><input type="hidden" name="customer_id" id="customer_id" value="{{$data.CustomerID}}"><div id="customer_results" class="list-group mt-1 shadow-sm" style="display:none;max-height:220px;overflow-y:auto"></div><small class="text-muted">Ketik nama atau kode customer untuk mencari.</small>{{end}}
+        </div>
+        <div id="customer_info" class="alert alert-light border mb-4"{{if not $data.ID}} style="display:none"{{end}}><div class="row"><div class="col-md-6"><small class="text-muted">Nama Customer</small><div id="selected_customer_name" class="fw-semibold">{{if $data.ID}}{{$data.Customer}}{{end}}</div></div><div class="col-md-6"><small class="text-muted">Kode Customer</small><div id="selected_customer_code" class="fw-semibold">{{if $data.ID}}{{$data.CustomerCode}}{{end}}</div></div></div></div>
+        <div class="mb-4"><label class="form-label fw-semibold">Paket Internet</label><input type="text" id="package_display" class="form-control" value="{{if $data.ID}}{{$data.Package}} - {{$data.Speed}}{{end}}" placeholder="Paket akan otomatis muncul setelah customer dipilih" readonly><input type="hidden" name="package_id" id="package_id" value="{{$data.PackageID}}">{{if $data.ID}}<small class="text-muted">Paket mengikuti paket yang digunakan pada payment ini.</small>{{end}}</div>
+        <div class="row">
+          <div class="col-md-6 mb-4"><label class="form-label fw-semibold">Periode</label><select name="periode" class="form-select" required><option value="">-- Pilih Bulan --</option>{{range $data.Months}}<option value="{{.Name}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select></div>
+          <div class="col-md-6 mb-4"><label class="form-label fw-semibold">Tahun</label><input type="number" name="tahun" class="form-control" value="{{$data.Year}}" min="2020" max="2100" required></div>
+        </div>
+        <div class="mb-4"><label class="form-label fw-semibold">Jumlah Tagihan</label><input type="number" name="jumlah_tagihan" id="jumlah_tagihan" class="form-control" value="{{$data.Amount}}"{{if not $data.ID}} placeholder="Jumlah tagihan otomatis dari harga paket"{{end}} min="0" required><small class="text-muted">{{if $data.ID}}Nominal tagihan dapat disesuaikan jika diperlukan.{{else}}Nominal otomatis mengikuti harga paket customer.{{end}}</small></div>
+        <div class="mb-4"><label class="form-label fw-semibold">Status Pembayaran</label><select name="status" id="status" class="form-select" required><option value="belum_bayar"{{if eq $data.Status "belum_bayar"}} selected{{end}}>Belum Lunas</option><option value="lunas"{{if eq $data.Status "lunas"}} selected{{end}}>Lunas</option></select></div>
+        <div class="mb-4"><label class="form-label fw-semibold">Tanggal Bayar <span id="tanggal_required" class="text-danger" style="display:none">*</span></label><input type="date" name="tanggal_bayar" id="tanggal_bayar" class="form-control" value="{{$data.PaidOn}}"><small id="tanggal_help" class="text-muted">Tanggal bayar boleh dikosongkan jika customer belum melakukan pembayaran.</small></div>
+        <div class="form-actions"><button type="submit" class="btn btn-primary">{{if $data.ID}}Simpan Perubahan{{else}}Simpan Payment{{end}}</button><a href="{{$data.BackURL}}" class="btn btn-outline-secondary">Batal</a></div>
+      </form>
+      {{if not $data.ID}}<div id="billing-customer-data" hidden>{{range $data.Customers}}<button type="button" data-id="{{.ID}}" data-name="{{.Name}}" data-code="{{.Code}}" data-package-id="{{.PackageID}}" data-package="{{.Package}}" data-speed="{{.Speed}}" data-amount="{{.Amount}}"></button>{{end}}</div>{{end}}
+    </div>
+  </div>
+</div>
 <script>
 (() => {
   const form = document.querySelector('#billing-form');
-  const customer = form.elements.customer_id;
-  const packageSelect = form.elements.package_id;
+  const customerID = form.elements.customer_id;
+  const packageID = form.elements.package_id;
   const amount = form.elements.jumlah_tagihan;
   const search = document.querySelector('#customer_search');
   const results = document.querySelector('#customer_results');
+  const info = document.querySelector('#customer_info');
+  const selectedName = document.querySelector('#selected_customer_name');
+  const selectedCode = document.querySelector('#selected_customer_code');
+  const packageDisplay = document.querySelector('#package_display');
   const status = form.elements.status;
   const paidOn = form.elements.tanggal_bayar;
-  const selectCustomer = () => {
-    const option = customer.selectedOptions[0];
-    const packageID = option?.dataset.package;
-    packageSelect.value = packageID && packageID !== '0' ? packageID : '';
-    amount.value = option?.dataset.amount || '';
+  const required = document.querySelector('#tanggal_required');
+  const paidHelp = document.querySelector('#tanggal_help');
+  const customers = Array.from(document.querySelectorAll('#billing-customer-data button')).map(node => node.dataset);
+  const selectCustomer = customer => {
+    search.value = `${customer.name} (${customer.code})`;
+    customerID.value = customer.id;
+    selectedName.textContent = customer.name;
+    selectedCode.textContent = customer.code;
+    info.style.display = 'block';
+    packageID.value = customer.packageId !== '0' ? customer.packageId : '';
+    packageDisplay.value = customer.package ? `${customer.package} - ${customer.speed}` : 'Customer belum memiliki paket';
+    amount.value = customer.amount || '';
+    results.style.display = 'none';
   };
-  customer.addEventListener('change', selectCustomer);
-  packageSelect.addEventListener('change', () => {
-    amount.value = packageSelect.selectedOptions[0]?.dataset.amount || '';
-  });
-  search.addEventListener('input', () => {
-    const query = search.value.trim().toLocaleLowerCase();
+  if (results) search.addEventListener('input', () => {
+    const query = search.value.toLocaleLowerCase().trim();
     results.replaceChildren();
-    if (!query) return;
-    const matches = Array.from(customer.options)
-      .filter(option => option.value && option.textContent.toLocaleLowerCase().includes(query))
-      .slice(0, 12);
-    for (const option of matches) {
+    if (!query) { results.style.display = 'none'; return; }
+    const matches = customers.filter(customer => customer.name.toLocaleLowerCase().includes(query) || customer.code.toLocaleLowerCase().includes(query));
+    if (!matches.length) { const empty = document.createElement('div'); empty.className = 'list-group-item text-muted'; empty.textContent = 'Customer tidak ditemukan.'; results.append(empty); }
+    for (const customer of matches) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'list-group-item list-group-item-action';
-      button.textContent = option.textContent;
-      button.addEventListener('click', () => {
-        customer.value = option.value;
-        selectCustomer();
-        search.value = '';
-        results.replaceChildren();
-        customer.focus();
-      });
+      const name = document.createElement('div'); name.className = 'fw-semibold'; name.textContent = customer.name;
+      const details = document.createElement('div'); details.className = 'small text-muted'; details.textContent = `${customer.code} • ${customer.package || 'Belum memiliki paket'}`;
+      button.append(name, details); button.addEventListener('click', () => selectCustomer(customer));
       results.append(button);
     }
+    results.style.display = 'block';
   });
-  status.addEventListener('change', () => {
-    paidOn.disabled = status.value !== 'lunas';
-    paidOn.required = !paidOn.disabled;
-    if (paidOn.disabled) paidOn.value = '';
+  document.addEventListener('click', event => {
+    if (results && !search.contains(event.target) && !results.contains(event.target)) results.style.display = 'none';
   });
+  const updatePaidDate = () => {
+    const isPaid = status.value === 'lunas';
+    paidOn.required = isPaid;
+    required.style.display = isPaid ? 'inline' : 'none';
+    paidHelp.textContent = isPaid ? 'Tanggal pembayaran wajib diisi karena status pembayaran Lunas.' : 'Tanggal bayar boleh dikosongkan jika customer belum melakukan pembayaran.';
+  };
+  status.addEventListener('change', updatePaidDate);
+  updatePaidDate();
 })();
 </script>
 {{end}}

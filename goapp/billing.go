@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/big"
@@ -43,6 +44,7 @@ type bill struct {
 type billOption struct {
 	ID, PackageID      int64
 	Name, Code, Amount string
+	Package, Speed     string
 }
 
 type billMonthOption struct {
@@ -51,8 +53,18 @@ type billMonthOption struct {
 }
 
 type billPagination struct {
-	Prev, Next string
-	Page, Last int64
+	Prev, Next                 string
+	Page, Last                 int64
+	FirstItem, LastItem, Total int64
+	HasPages                   bool
+	Links                      []billPageLink
+}
+
+type billPageLink struct {
+	Number  int64
+	URL     string
+	Current bool
+	Gap     bool
 }
 
 type billPage struct {
@@ -65,6 +77,7 @@ type billPage struct {
 	TotalAmount, Search, Mode, ActionQuery, BackURL, RecordURL string
 	Errors                                                     []string
 	FilterActive                                               bool
+	SelectedMonthCount                                         int
 }
 
 func (s *Server) registerBilling(mux routeRegistrar) {
@@ -214,16 +227,41 @@ func billingURL(path string, q url.Values) string {
 
 func billingPages(path string, q url.Values, key, fragment string, page, total, limit int64) billPagination {
 	last := max(1, (total+limit-1)/limit)
-	pages := billPagination{Page: page, Last: last}
+	pages := billPagination{Page: page, Last: last, Total: total, HasPages: last > 1}
+	if total > 0 {
+		pages.FirstItem = (page-1)*limit + 1
+		pages.LastItem = min(page*limit, total)
+	}
 	if page > 1 {
-		q.Set(key, strconv.FormatInt(page-1, 10))
-		pages.Prev = billingURL(path, q) + fragment
+		pages.Prev = billingPageURL(path, q, key, page-1, fragment)
 	}
 	if page < last {
-		q.Set(key, strconv.FormatInt(page+1, 10))
-		pages.Next = billingURL(path, q) + fragment
+		pages.Next = billingPageURL(path, q, key, page+1, fragment)
+	}
+	var numbers []int64
+	for _, number := range []int64{1, page - 1, page, page + 1, last} {
+		if number >= 1 && number <= last && !slices.Contains(numbers, number) {
+			numbers = append(numbers, number)
+		}
+	}
+	sort.Slice(numbers, func(i, j int) bool { return numbers[i] < numbers[j] })
+	previous := int64(0)
+	for _, number := range numbers {
+		if previous > 0 && number-previous > 1 {
+			pages.Links = append(pages.Links, billPageLink{Gap: true})
+		}
+		pages.Links = append(pages.Links, billPageLink{
+			Number: number, URL: billingPageURL(path, q, key, number, fragment), Current: number == page,
+		})
+		previous = number
 	}
 	return pages
+}
+
+func billingPageURL(path string, q url.Values, key string, page int64, fragment string) string {
+	values := q.Clone()
+	values.Set(key, strconv.FormatInt(page, 10))
+	return billingURL(path, values) + fragment
 }
 
 func billingFilterValid(q url.Values) bool {
@@ -328,7 +366,7 @@ func (s *Server) billingIndex(w http.ResponseWriter, r *http.Request) {
 			ORDER BY CASE candidate.status WHEN 'belum_bayar' THEN 0 ELSE 1 END,
 			         candidate.tahun, (`+monthSQL+`), candidate.id
 			LIMIT 1
-		)`+where+" ORDER BY c.created_at DESC, c.id DESC LIMIT ? OFFSET ?",
+		)`+where+" ORDER BY c.created_at DESC LIMIT ? OFFSET ?",
 		append([]any{now.Year(), now.Year(), int(now.Month()), now.Year(), b.Period}, append(args, billPageSize, (page-1)*billPageSize)...)...)
 	if err != nil {
 		s.billingFailure(w, r, err)
@@ -380,7 +418,8 @@ func (s *Server) billingStatusList(w http.ResponseWriter, r *http.Request, statu
 		}
 		b.FilterActive = billingBool(q.Get("filter_active"))
 		b.Months = billingMonthOptions(months)
-		path, title = "/payments/unpaid", "Belum Bayar"
+		b.SelectedMonthCount = len(months)
+		path, title = "/payments/unpaid", "Tagihan Belum Dibayar"
 		order = "p.tahun, (" + billMonthSQL("p") + "), c.nama, p.id"
 		where += " AND c.id IS NOT NULL"
 		if b.FilterActive && len(months) > 0 {
@@ -436,7 +475,7 @@ func (s *Server) billingShow(w http.ResponseWriter, r *http.Request) {
 	filters := billingContext(q)
 	actionQuery := billingQuerySuffix(filters)
 	filters.Set("catat", "1")
-	s.page(w, r, fmt.Sprintf("Tagihan #%d", b.ID), billPage{
+	s.page(w, r, "Detail Payment", billPage{
 		bill: b, BackURL: billingReturn(q, b.CustomerID), ActionQuery: actionQuery,
 		RecordURL: billingURL(fmt.Sprintf("/payments/%d/edit", b.ID), filters),
 	}, "billing-detail")
@@ -472,11 +511,11 @@ func (s *Server) renderBillForm(w http.ResponseWriter, r *http.Request, b bill, 
 	}
 	var err error
 	data.Customers, err = s.billingOptions(r.Context(), `
-		SELECT c.id, c.nama, c.kode_pelanggan, COALESCE(k.id,0), COALESCE(CAST(k.harga AS CHAR),'')
+		SELECT c.id, c.nama, c.kode_pelanggan, COALESCE(k.id,0), COALESCE(CAST(k.harga AS CHAR),''), COALESCE(k.nama_paket,''), COALESCE(k.kecepatan,'')
 		FROM customers c LEFT JOIN packages k ON k.id = c.package_id ORDER BY c.nama, c.id`)
 	if err == nil {
 		data.Packages, err = s.billingOptions(r.Context(), `
-			SELECT id, nama_paket, '', id, CAST(harga AS CHAR) FROM packages ORDER BY harga, id`)
+			SELECT id, nama_paket, '', id, CAST(harga AS CHAR), '', '' FROM packages ORDER BY harga, id`)
 	}
 	if err != nil {
 		s.billingFailure(w, r, err)
@@ -502,7 +541,7 @@ func (s *Server) billingOptions(ctx context.Context, query string) ([]billOption
 	var options []billOption
 	for rows.Next() {
 		var o billOption
-		if err := rows.Scan(&o.ID, &o.Name, &o.Code, &o.PackageID, &o.Amount); err != nil {
+		if err := rows.Scan(&o.ID, &o.Name, &o.Code, &o.PackageID, &o.Amount, &o.Package, &o.Speed); err != nil {
 			return nil, err
 		}
 		options = append(options, o)
@@ -903,7 +942,7 @@ type billingStats struct {
 }
 
 type billingMetric struct {
-	Name, Value string
+	Name, Value, Icon, Color string
 }
 
 type billingBar struct {
@@ -912,13 +951,15 @@ type billingBar struct {
 }
 
 type billingChart struct {
-	Title, Empty string
-	Max          int64
-	Rows         []billingBar
+	Title, Empty, EmptyTitle, EmptyDescription string
+	ID, Description                            string
+	Max                                        int64
+	Rows                                       []billingBar
 }
 
 type billingDashboardPage struct {
 	Owner, All, FilterActive, HasBillableCustomers bool
+	SelectedMonthCount                             int
 	Year                                           int
 	Years                                          []int
 	Period                                         string
@@ -932,17 +973,36 @@ type billingDashboardPage struct {
 
 type billingReportPage struct {
 	billPage
-	Years        []int
-	SelectedYear string
-	Metrics      []billingMetric
+	Years          []int
+	SelectedYear   string
+	SelectedMonths string
+	Metrics        []billingMetric
 }
 
 func billingMoneyMetric(name string, cents int64) billingMetric {
-	return billingMetric{Name: name, Value: billMoney(cents)}
+	return presentBillingMetric(billingMetric{Name: name, Value: billMoney(cents)})
 }
 
 func billingCountMetric(name string, count int64) billingMetric {
-	return billingMetric{Name: name, Value: strconv.FormatInt(count, 10)}
+	return presentBillingMetric(billingMetric{Name: name, Value: strconv.FormatInt(count, 10)})
+}
+
+func presentBillingMetric(metric billingMetric) billingMetric {
+	switch metric.Name {
+	case "Total User":
+		metric.Icon, metric.Color = "people", "primary"
+	case "Total Tagihan":
+		metric.Icon, metric.Color = "receipt", "warning"
+	case "Pendapatan":
+		metric.Icon, metric.Color = "cash-stack", "success"
+	case "Sudah Bayar":
+		metric.Icon, metric.Color = "check-circle", "info"
+	case "Belum Bayar":
+		metric.Icon, metric.Color = "clock-history", "warning"
+	case "Piutang":
+		metric.Icon, metric.Color = "exclamation-circle", "danger"
+	}
+	return metric
 }
 
 func (s *Server) billingYears(ctx context.Context) ([]int, error) {
@@ -1023,7 +1083,48 @@ func newBillingChart(title, empty string, rows []billingBar) billingChart {
 	for _, row := range rows {
 		maximum = max(maximum, row.Value)
 	}
-	return billingChart{Title: title, Empty: empty, Rows: rows, Max: maximum}
+	chart := billingChart{Title: title, Empty: empty, Rows: rows, Max: maximum}
+	switch title {
+	case "Pendapatan per Bulan":
+		chart.ID, chart.Description = "pendapatanChart", "Grafik pendapatan berdasarkan bulan"
+		chart.EmptyTitle, chart.EmptyDescription = "Belum ada pendapatan pada periode ini", "Ubah filter bulan untuk melihat periode lain."
+	case "Tunggakan Customer per Bulan":
+		chart.ID, chart.Description = "tunggakanCustomerChart", "Jumlah customer yang belum membayar pada setiap bulan"
+	case "Status Pembayaran":
+		chart.ID, chart.Description = "pembayaranChart", "Perbandingan pembayaran yang sudah dan belum dilakukan."
+		chart.EmptyTitle, chart.EmptyDescription = "Belum ada data pembayaran", "Ubah filter bulan untuk melihat periode lain."
+	case "Distribusi Paket Wi-Fi":
+		chart.ID, chart.Title, chart.Description = "paketChart", "Distribusi Paket Pelanggan", "Jumlah pelanggan berdasarkan paket Wi-Fi yang digunakan."
+		chart.EmptyTitle, chart.EmptyDescription = "Belum ada pelanggan pada paket", "Distribusi ditampilkan setelah pelanggan terhubung ke paket Wi-Fi."
+	}
+	return chart
+}
+
+func chartData(chart billingChart) string {
+	if chart.ID == "paketChart" {
+		values := make([]struct {
+			Name  string `json:"nama"`
+			Count int64  `json:"jumlah"`
+		}, 0, len(chart.Rows))
+		for _, row := range chart.Rows {
+			values = append(values, struct {
+				Name  string `json:"nama"`
+				Count int64  `json:"jumlah"`
+			}{row.Label, row.Value})
+		}
+		encoded, _ := json.Marshal(values)
+		return string(encoded)
+	}
+	values := make([]float64, 0, len(chart.Rows))
+	for _, row := range chart.Rows {
+		value := float64(row.Value)
+		if chart.ID == "pendapatanChart" {
+			value /= 100
+		}
+		values = append(values, value)
+	}
+	encoded, _ := json.Marshal(values)
+	return string(encoded)
 }
 
 func billingStatusChart(stats billingStats) billingChart {
@@ -1037,14 +1138,14 @@ func (s *Server) billingAdminDashboard(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	now := s.billingNow()
 	q := r.URL.Query()
-	data := billingDashboardPage{Year: now.Year(), Period: q.Get("bulan"), All: billingBool(q.Get("all"))}
+	data := billingDashboardPage{Year: now.Year(), Period: q.Get("bulan"), All: billingBool(q.Get("all")), FilterActive: q.Get("bulan") != ""}
 	if selected, err := strconv.Atoi(q.Get("tahun")); err == nil {
 		data.Year = selected
 	}
 	if data.Period == "" {
 		data.Period = billingMonths[now.Month()-1]
 	}
-	data.Months = billingMonthOptions([]string{data.Period})
+	data.Months = billingMonthOptions(nil)
 	var err error
 	data.Years, err = s.billingYears(ctx)
 	if err != nil {
@@ -1089,8 +1190,15 @@ func (s *Server) billingAdminDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	data.Charts = []billingChart{
 		billingStatusChart(stats),
-		newBillingChart("Tunggakan Customer per Bulan", "Belum ada tunggakan.", unpaid),
+		newBillingChart("Tunggakan Customer per Bulan", "Tidak ada tunggakan customer pada periode yang ditampilkan.", unpaid),
 	}
+	if data.All {
+		data.Charts[0].Description = fmt.Sprintf("Status pembayaran seluruh tahun %d", data.Year)
+	} else {
+		data.Charts[0].Description = fmt.Sprintf("Status pembayaran %s %d", data.Period, data.Year)
+	}
+	data.Charts[0].EmptyDescription = "Pilih periode lain untuk melihat status pembayaran."
+	data.Charts[1].Description += fmt.Sprintf(" tahun %d", data.Year)
 	s.page(w, r, "Dashboard", data, "billing-dashboard")
 }
 
@@ -1104,6 +1212,7 @@ func (s *Server) billingOwnerDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	selected, _ := billingMonthValues(q, false)
 	data.Months = billingMonthOptions(selected)
+	data.SelectedMonthCount = len(selected)
 	months := []string{data.Period}
 	var args []any
 	var where string
@@ -1125,10 +1234,21 @@ func (s *Server) billingOwnerDashboard(w http.ResponseWriter, r *http.Request) {
 		s.billingFailure(w, r, err)
 		return
 	}
-	revenue, unpaid, err := s.monthlyBillingStats(ctx, data.Year, months)
+	revenue, unpaid, err := s.monthlyBillingStats(ctx, data.Year, billingMonths[:])
 	if err != nil {
 		s.billingFailure(w, r, err)
 		return
+	}
+	selectedMonths := make(map[string]bool, len(selected))
+	for _, month := range selected {
+		selectedMonths[month] = true
+	}
+	for i, month := range billingMonths {
+		include := data.All || (data.FilterActive && len(selected) > 0 && selectedMonths[month]) || (!data.FilterActive || len(selected) == 0) && month == data.Period
+		if !include {
+			revenue[i].Value, revenue[i].Display = 0, billMoney(0)
+			unpaid[i].Value, unpaid[i].Display = 0, "0"
+		}
 	}
 	packages, err := s.billingPackageDistribution(ctx)
 	if err != nil {
@@ -1147,10 +1267,11 @@ func (s *Server) billingOwnerDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	data.Charts = []billingChart{
 		newBillingChart("Pendapatan per Bulan", "Belum ada pendapatan.", revenue),
-		newBillingChart("Tunggakan Customer per Bulan", "Belum ada tunggakan.", unpaid),
+		newBillingChart("Tunggakan Customer per Bulan", "Tidak ada tunggakan customer pada periode yang ditampilkan.", unpaid),
 		billingStatusChart(stats),
 		newBillingChart("Distribusi Paket Wi-Fi", "Belum ada pelanggan yang memiliki paket.", packages),
 	}
+	data.Charts[1].Description += fmt.Sprintf(" tahun %d", data.Year)
 
 	page := billPageNumber(q.Get("missing_bills_page"))
 	data.MissingCount, data.Missing, err = s.billingMissingCustomers(ctx, data.Period, data.Year, (page-1)*5)
@@ -1221,8 +1342,9 @@ func (s *Server) billingReport(w http.ResponseWriter, r *http.Request) {
 	page := billPageNumber(q.Get("page"))
 	months, _ := billingMonthValues(q, false)
 	data := billingReportPage{
-		billPage:     billPage{Search: strings.TrimSpace(q.Get("search")), Months: billingMonthOptions(months)},
-		SelectedYear: q.Get("tahun"),
+		billPage:       billPage{Search: strings.TrimSpace(q.Get("search")), Months: billingMonthOptions(months)},
+		SelectedYear:   q.Get("tahun"),
+		SelectedMonths: strings.Join(months, ", "),
 	}
 	var args []any
 	where := " WHERE 1 = 1"
@@ -1268,11 +1390,15 @@ func (s *Server) billingReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data.Pages = billingPages("/owner/laporan", filter, "page", "", page, data.Total, billPageSize)
+	paidMetric := billingCountMetric("Sudah Bayar", stats.Paid)
+	paidMetric.Value += " pelanggan"
+	unpaidMetric := billingCountMetric("Belum Bayar", stats.Unpaid)
+	unpaidMetric.Value += " pelanggan"
 	data.Metrics = []billingMetric{
 		billingMoneyMetric("Total Tagihan", stats.Total),
 		billingMoneyMetric("Pendapatan", stats.Revenue),
-		billingCountMetric("Sudah Bayar", stats.Paid),
-		billingCountMetric("Belum Bayar", stats.Unpaid),
+		paidMetric,
+		unpaidMetric,
 		billingMoneyMetric("Piutang", stats.Outstanding),
 	}
 	s.page(w, r, "Laporan Pembayaran", data, "billing-report")

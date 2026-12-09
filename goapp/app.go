@@ -12,6 +12,7 @@ import (
 	"html/template"
 	"io/fs"
 	"log/slog"
+	"math"
 	"net/http"
 	"os"
 	"strconv"
@@ -86,7 +87,30 @@ func newServer(store *db.DB, account AccountConfig, prism prismConfig) (*Server,
 	if err != nil {
 		return nil, err
 	}
-	views, err := template.New("").Funcs(template.FuncMap{"money": money, "date": date}).ParseFS(appFiles, "views/*.html")
+	views, err := template.New("").Funcs(template.FuncMap{
+		"money":        money,
+		"moneyCompact": func(v any) string { return strings.Replace(money(v), "Rp ", "Rp", 1) },
+		"date":         date,
+		"dateSlash":    dateSlash,
+		"chartData":    chartData,
+		"chartLabels": func(chart billingChart) string {
+			labels := make([]string, 0, len(chart.Rows))
+			for _, row := range chart.Rows {
+				labels = append(labels, row.Label)
+			}
+			encoded, _ := json.Marshal(labels)
+			return string(encoded)
+		},
+		"add":       func(a, b int) int { return a + b },
+		"year":      func() int { return time.Now().Year() },
+		"hasPrefix": strings.HasPrefix,
+		"initial": func(value string) string {
+			for _, r := range value {
+				return strings.ToUpper(string(r))
+			}
+			return ""
+		},
+	}).ParseFS(appFiles, "views/*.html")
 	if err != nil {
 		return nil, fmt.Errorf("parse billing views: %w", err)
 	}
@@ -108,6 +132,10 @@ func (s *Server) options(env *config.Env, store *db.DB) laravel.Options {
 	if err != nil {
 		panic(err)
 	}
+	buildAssets, err := fs.Sub(appFiles, "assets/build/assets")
+	if err != nil {
+		panic(err)
+	}
 	return laravel.Options{
 		Env:     env,
 		DB:      store,
@@ -126,6 +154,7 @@ func (s *Server) options(env *config.Env, store *db.DB) laravel.Options {
 		Routes: laravel.Routes{
 			Bare: func(route *routing.Router, _ *config.Config) {
 				route.Handle("GET /assets/{file...}", http.StripPrefix("/assets/", http.FileServerFS(assets)))
+				route.Handle("GET /build/assets/{file...}", http.StripPrefix("/build/assets/", http.FileServerFS(buildAssets)))
 				route.Handle("GET /up", http.HandlerFunc(s.health))
 				s.registerRoutes(laravelRoutes{router: route, session: s.session})
 			},
@@ -209,6 +238,8 @@ func fail(w http.ResponseWriter, _ *http.Request, status int, message string) {
 
 type pageView struct {
 	Title, Path, CSRF, Flash, ErrorFlash string
+	FromUnpaid, FromPaid                 bool
+	GuestShell                           bool
 	User                                 *AccountUser
 	Data                                 any
 	Body                                 template.HTML
@@ -219,7 +250,11 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request, title string, data
 }
 
 func (s *Server) pageStatus(w http.ResponseWriter, r *http.Request, status int, title string, data any, bodyTemplate string) {
-	view := pageView{Title: title, Path: r.URL.Path, User: currentUser(r), CSRF: csrfToken(r), Data: data}
+	view := pageView{
+		Title: title, Path: r.URL.Path, User: currentUser(r), CSRF: csrfToken(r), Data: data,
+		FromUnpaid: r.URL.Query().Get("from_unpaid") == "1", FromPaid: r.URL.Query().Get("from_paid") == "1",
+		GuestShell: bodyTemplate == "account-reset" || bodyTemplate == "account-confirm" || bodyTemplate == "account-verify",
+	}
 	view.Flash = takeFlash(w, r, "ebilling_flash")
 	view.ErrorFlash = takeFlash(w, r, "ebilling_error")
 	var body, page bytes.Buffer
@@ -275,7 +310,7 @@ func money(v any) string {
 	if err != nil {
 		return "Rp 0"
 	}
-	whole, cents, _ := strings.Cut(strconv.FormatFloat(amount, 'f', 2, 64), ".")
+	whole := strconv.FormatInt(int64(math.Round(amount)), 10)
 	sign := ""
 	if strings.HasPrefix(whole, "-") {
 		sign, whole = "-", whole[1:]
@@ -287,19 +322,16 @@ func money(v any) string {
 		}
 		display.WriteRune(part)
 	}
-	if cents != "00" {
-		display.WriteString("," + cents)
-	}
 	return "Rp " + sign + display.String()
 }
 
 func date(v any) string {
 	switch value := v.(type) {
 	case nil:
-		return "—"
+		return "-"
 	case string:
 		if value == "" {
-			return "—"
+			return "-"
 		}
 		if parsed, err := time.Parse("2006-01-02", value); err == nil {
 			return date(parsed)
@@ -307,7 +339,7 @@ func date(v any) string {
 		return value
 	case time.Time:
 		if !value.IsZero() {
-			return value.Format("02/01/2006")
+			return value.Format("02-01-2006")
 		}
 	case *time.Time:
 		if value != nil {
@@ -318,7 +350,15 @@ func date(v any) string {
 			return date(value.Time)
 		}
 	}
-	return "—"
+	return "-"
+}
+
+func dateSlash(v any) string {
+	value := date(v)
+	if value == "-" {
+		return value
+	}
+	return strings.ReplaceAll(value, "-", "/")
 }
 
 type appCommand struct {
