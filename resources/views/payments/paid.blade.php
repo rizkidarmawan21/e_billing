@@ -9,7 +9,7 @@
         <div class="alert alert-success" role="status">{{ session('success') }}</div>
     @endif
 
-    <div class="d-flex justify-content-end mb-3"><a class="btn btn-outline-success" href="{{ route('payments.export', $filters) }}">Export CSV</a></div>
+    <div class="d-flex justify-content-end mb-3"><a class="btn btn-outline-success" href="{{ route('payments.export', ['status' => 'lunas'] + $filters) }}">Export CSV</a></div>
     <x-ui.customer-search :action="route('payments.paid')" :search="$filters['search'] ?? null">
         <x-slot:feedback>
             @error('search')<p class="text-danger mb-0 mt-2">{{ $message }}</p>@enderror

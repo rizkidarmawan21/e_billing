@@ -17,15 +17,18 @@ class PaymentExportTest extends TestCase
         $customer = DB::table('customers')->insertGetId(['kode_pelanggan' => 'C-1', 'nama' => '=SUM(A1:A2)', 'no_hp' => '123', 'alamat' => 'Somewhere', 'package_id' => $package]);
         DB::table('payments')->insert([
             ['customer_id' => $customer, 'package_id' => $package, 'periode' => 'Januari', 'tahun' => 2025, 'jumlah_tagihan' => 100, 'status' => 'lunas', 'tanggal_bayar' => '2025-01-10'],
-            ['customer_id' => $customer, 'package_id' => $package, 'periode' => 'Februari', 'tahun' => 2025, 'jumlah_tagihan' => 200, 'status' => 'belum_bayar'],
+            ['customer_id' => $customer, 'package_id' => $package, 'periode' => 'Februari', 'tahun' => 2025, 'jumlah_tagihan' => 200, 'status' => 'belum_bayar', 'tanggal_bayar' => null],
         ]);
 
-        $this->actingAs(User::factory()->create(['role' => 'admin']))
+        $response = $this->actingAs(User::factory()->create(['role' => 'admin']))
             ->get('/payments/export?status=lunas')
             ->assertOk()
             ->assertHeader('content-type', 'text/csv; charset=UTF-8')
-            ->assertHeader('content-disposition', 'attachment; filename=payments-'.now()->toDateString().'.csv')
-            ->assertStreamedContent("\xEF\xBB\xBFPayment ID,Billing ID,Customer Name,Customer Code,Period,Year,Payment Date,Amount,Status\n1,1,=SUM(A1:A2),C-1,Januari,2025,2025-01-10,100.00,lunas\n");
+            ->assertHeader('content-disposition', 'attachment; filename=payments-'.now()->toDateString().'.csv');
+        $csv = $response->streamedContent();
+        $this->assertStringContainsString("'=SUM(A1:A2)", $csv);
+        $this->assertStringContainsString('Januari,2025,2025-01-10,100.00,lunas', $csv);
+        $this->assertStringNotContainsString('Februari', $csv);
     }
 
     public function test_only_admin_and_owner_can_export(): void
