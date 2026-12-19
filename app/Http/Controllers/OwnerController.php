@@ -97,9 +97,10 @@ else {
         // DATA STATISTIK
         // ==========================================
 
-        // TOTAL USER
-
-        $totalUsers = Customer::count();
+        // TOTAL USER mengikuti periode dashboard yang aktif.
+        $totalUsers = (clone $paymentQuery)
+            ->distinct('customer_id')
+            ->count('customer_id');
 
         $totalTagihan = (clone $paymentQuery)
             ->sum('jumlah_tagihan');
