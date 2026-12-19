@@ -45,7 +45,7 @@ class ManageMcpClient extends Command
         }
 
         $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-        $data = ['token_hash' => hash('sha256', $token), 'active' => true, 'updated_at' => now()];
+        $data = ['token_hash' => hash('sha256', $token), 'active' => true, 'expires_at' => now()->addDays(90), 'updated_at' => now()];
         if ($client) {
             \Illuminate\Support\Facades\DB::table('mcp_clients')->where('id', $client->id)->update($data);
         } else {

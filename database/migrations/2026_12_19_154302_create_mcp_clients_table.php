@@ -16,6 +16,8 @@ return new class extends Migration
             $table->string('name')->unique();
             $table->char('token_hash', 64)->unique();
             $table->boolean('active')->default(true);
+            $table->text('allowed_ips')->nullable();
+            $table->timestamp('expires_at');
             $table->timestamps();
         });
     }

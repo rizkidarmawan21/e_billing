@@ -93,8 +93,9 @@ Route::delete('/owner/admin/{user}', [OwnerAdminController::class, 'destroy'])
 Route::prefix('owner/mcp-clients')->name('owner.mcp-clients.')->middleware(['auth', 'verified', 'role:owner'])->group(function () {
     Route::get('/', [OwnerMcpClientController::class, 'index'])->name('index');
     Route::post('/', [OwnerMcpClientController::class, 'store'])->name('store');
+    Route::patch('/{client}', [OwnerMcpClientController::class, 'update'])->whereNumber('client')->name('update');
     Route::post('/{client}/rotate', [OwnerMcpClientController::class, 'rotate'])->whereNumber('client')->name('rotate');
-    Route::delete('/{client}', [OwnerMcpClientController::class, 'revoke'])->whereNumber('client')->name('revoke');
+    Route::delete('/{client}', [OwnerMcpClientController::class, 'destroy'])->whereNumber('client')->name('destroy');
 });
 
 Route::middleware('auth')->group(function () {

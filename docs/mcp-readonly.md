@@ -62,7 +62,7 @@ Send the issued token as `Authorization: Bearer <token>` on every MCP request. O
 - `get_payment_details`: one bill and safe related fields.
 - `get_dashboard_summary`: counts and billing amounts for a selected period.
 
-The current codebase has no separate transaction model, so there is no transaction tool. No tool accepts SQL or performs writes. MCP requests are rate-limited per client and logged with client ID, MCP method/tool, status, and rejected source IP; bearer tokens and tool arguments are not logged.
+The current codebase has no separate transaction model, so there is no transaction tool. No tool accepts SQL or performs writes. Each client may have an IP/CIDR allowlist and an expiry up to 90 days; empty client allowlist means no per-client IP restriction (the optional global allowlist still applies). Owners manage clients in **Akses MCP**: create, edit IPs, rotate with a 1–90 day expiry, or permanently delete. Tokens are displayed once only. MCP requests are rate-limited per client and logged with client ID, MCP method/tool, status, and rejected source IP; bearer tokens and tool arguments are not logged.
 
 ## Security checks
 

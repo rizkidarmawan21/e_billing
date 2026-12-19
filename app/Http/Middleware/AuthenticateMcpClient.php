@@ -33,8 +33,13 @@ class AuthenticateMcpClient
             ->where('active', true)
             ->first();
 
-        if (!$client || !hash_equals($client->token_hash, hash('sha256', $token))) {
+        if (!$client || !hash_equals($client->token_hash, hash('sha256', $token)) || now()->greaterThanOrEqualTo($client->expires_at)) {
             Log::notice('MCP client authentication rejected', ['ip' => $request->ip()]);
+            return response()->json(['error' => 'Unauthorized'], 401);
+        }
+        $clientIps = array_filter(array_map('trim', explode(',', $client->allowed_ips ?? '')));
+        if ($clientIps !== [] && !IpUtils::checkIp($request->ip(), $clientIps)) {
+            Log::notice('MCP client IP rejected', ['client_id' => $client->id, 'ip' => $request->ip()]);
             return response()->json(['error' => 'Unauthorized'], 401);
         }
 
