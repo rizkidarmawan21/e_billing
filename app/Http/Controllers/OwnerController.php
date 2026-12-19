@@ -97,16 +97,30 @@ else {
         // DATA STATISTIK
         // ==========================================
 
-        // TOTAL USER
-
-        $totalUsers = Customer::count();
+        // TOTAL USER mengikuti periode dashboard yang aktif.
+        $totalUsers = $showAll
+            ? Customer::count()
+            : (clone $paymentQuery)->distinct('customer_id')->count('customer_id');
 
         $totalTagihan = (clone $paymentQuery)
             ->sum('jumlah_tagihan');
 
-        $pendapatan = (clone $paymentQuery)
-            ->where('status', 'lunas')
-            ->sum('jumlah_tagihan');
+        $revenueQuery = Payment::query()->where('status', 'lunas');
+        if (!$showAll) {
+            $revenueQuery->whereYear('tanggal_bayar', $tahun);
+            if ($filterActive && !empty($selectedMonths)) {
+                $revenueQuery->where(function ($query) use ($selectedMonths, $namaBulan) {
+                    foreach ($namaBulan as $monthNumber => $monthName) {
+                        if (in_array($monthName, $selectedMonths, true)) {
+                            $query->orWhereMonth('tanggal_bayar', $monthNumber);
+                        }
+                    }
+                });
+            } else {
+                $revenueQuery->whereMonth('tanggal_bayar', $currentDate->month);
+            }
+        }
+        $pendapatan = $revenueQuery->sum('jumlah_tagihan');
 
      
 

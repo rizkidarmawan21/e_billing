@@ -46,6 +46,30 @@ class OwnerBillingCoverageTest extends TestCase
         $this->assertDatabaseCount('payments', 4);
     }
 
+    public function test_dashboard_metrics_follow_selected_month(): void
+    {
+        $this->travelTo(now()->setDate(2026, 1, 15));
+        $package = $this->package();
+        $january = $this->customer('Januari', $package);
+        $february = $this->customer('Februari', $package);
+        $this->bill($january, $package, 'Januari', 2026, 'lunas');
+        $this->bill($february, $package, 'Februari', 2026, 'lunas');
+
+        $this->actingAs(User::factory()->create(['role' => 'owner']));
+        $view = $this->get('/owner/dashboard?filter_active=1&months[]=Februari')
+            ->assertOk()
+            ->viewData();
+
+        $this->assertSame(1, $view['totalUsers']);
+        $this->assertSame(150000.0, (float) $view['totalTagihan']);
+        $this->assertSame(0.0, (float) $view['pendapatan']);
+        $this->assertSame(1, $view['sudahBayar']);
+
+        DB::table('payments')->where('customer_id', $january)->update(['tanggal_bayar' => '2026-02-03']);
+        $view = $this->get('/owner/dashboard?filter_active=1&months[]=Februari')->assertOk()->viewData();
+        $this->assertSame(150000.0, (float) $view['pendapatan']);
+    }
+
     public function test_empty_states_distinguish_no_packages_from_complete_billing(): void
     {
         $this->travelTo(now()->setDate(2026, 1, 15));
