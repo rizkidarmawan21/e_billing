@@ -9,6 +9,7 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\UnpaidBillsController;
 use App\Http\Controllers\OwnerController;
 use App\Http\Controllers\OwnerAdminController;
+use App\Http\Controllers\OwnerMcpClientController;
 use Illuminate\Support\Facades\DB;
 
 /*
@@ -88,6 +89,13 @@ Route::put('/owner/admin/{user}', [OwnerAdminController::class, 'update'])
 Route::delete('/owner/admin/{user}', [OwnerAdminController::class, 'destroy'])
     ->middleware(['auth', 'verified', 'role:owner'])
     ->name('owner.admin.destroy');
+
+Route::prefix('owner/mcp-clients')->name('owner.mcp-clients.')->middleware(['auth', 'verified', 'role:owner'])->group(function () {
+    Route::get('/', [OwnerMcpClientController::class, 'index'])->name('index');
+    Route::post('/', [OwnerMcpClientController::class, 'store'])->name('store');
+    Route::post('/{client}/rotate', [OwnerMcpClientController::class, 'rotate'])->whereNumber('client')->name('rotate');
+    Route::delete('/{client}', [OwnerMcpClientController::class, 'revoke'])->whereNumber('client')->name('revoke');
+});
 
 Route::middleware('auth')->group(function () {
     Route::get('/payments/unpaid', [UnpaidBillsController::class, 'index'])->middleware('role:owner,admin')->name('payments.unpaid');
