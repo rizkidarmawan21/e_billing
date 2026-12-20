@@ -39,6 +39,7 @@
     {{-- HEADER --}}
     <x-ui.page-header description="Kelola tagihan dan pembayaran customer.">
         <x-slot:actions>
+            <a href="{{ route('payments.export', ['search' => $search]) }}" class="btn btn-outline-success">Export CSV</a>
 
             <form action="{{ route('payments.generate-monthly') }}"
                   method="POST">
