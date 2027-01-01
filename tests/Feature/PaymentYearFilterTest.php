@@ -99,6 +99,19 @@ class PaymentYearFilterTest extends TestCase
         $this->get('/dashboard')->assertOk()->assertViewHas('tahunList', fn ($years) => $years->all() === [2027, 2026]);
     }
 
+    public function test_scheduled_generation_bills_the_new_month_in_jakarta_time(): void
+    {
+        // 00:05 WIB tanggal 1 = 17:05 UTC tanggal 31 bulan sebelumnya.
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-31 17:05:00', 'UTC'));
+        $event = collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events())
+            ->first(fn ($event) => str_contains($event->command, 'app:generate-monthly-payments'));
+        $this->assertTrue($event->isDue(app()));
+
+        $this->artisan('app:generate-monthly-payments')->assertSuccessful();
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseHas('payments', ['periode' => 'Januari', 'tahun' => 2027]);
+    }
+
     private function bill(string $month, int $year, ?string $paidAt = null): int
     {
         return DB::table('payments')->insertGetId([
