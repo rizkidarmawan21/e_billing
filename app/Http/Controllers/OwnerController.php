@@ -33,6 +33,13 @@ class OwnerController extends Controller
         $currentDate = now();
         $tahun = $currentDate->year;
         $currentMonth = $namaBulan[$currentDate->month];
+        $latestBillingYear = Payment::max('tahun');
+        if ($latestBillingYear !== null && !Payment::where('tahun', $tahun)->exists()) {
+            $tahun = (int) $latestBillingYear;
+            $monthOrder = array_flip(array_values($namaBulan));
+            $currentMonth = Payment::where('tahun', $tahun)->pluck('periode')
+                ->sortBy(fn ($month) => $monthOrder[$month] ?? -1)->last() ?: $currentMonth;
+        }
 
 
     // ======================================================
@@ -77,7 +84,7 @@ if ($showAll) {
 elseif ($filterActive && !empty($selectedMonths)) {
 
     $paymentQuery
-        ->where('tahun', now()->year)
+        ->where('tahun', $tahun)
         ->whereIn('periode', $selectedMonths);
 
 }
@@ -88,8 +95,8 @@ else {
 
     // Default = bulan berjalan
     $paymentQuery
-        ->where('tahun', now()->year)
-        ->where('periode', $namaBulan[now()->month]);
+    ->where('tahun', $tahun)
+    ->where('periode', $currentMonth);
 
 }
 
@@ -155,7 +162,7 @@ for ($bulan = 1; $bulan <= 12; $bulan++) {
     if ($showAll) {
 
         $pendapatanPerBulan[] = Payment::query()
-            ->where('tahun', now()->year)
+            ->where('tahun', $tahun)
             ->where('periode', $namaBulan[$bulan])
             ->where('status', 'lunas')
             ->sum('jumlah_tagihan');
@@ -168,7 +175,7 @@ for ($bulan = 1; $bulan <= 12; $bulan++) {
         if (in_array($namaBulan[$bulan], $selectedMonths)) {
 
             $pendapatanPerBulan[] = Payment::query()
-                ->where('tahun', now()->year)
+                ->where('tahun', $tahun)
                 ->where('periode', $namaBulan[$bulan])
                 ->where('status', 'lunas')
                 ->sum('jumlah_tagihan');
@@ -184,10 +191,10 @@ for ($bulan = 1; $bulan <= 12; $bulan++) {
     // Default = bulan berjalan saja
     else {
 
-        if ($bulan == now()->month) {
+        if ($namaBulan[$bulan] === $currentMonth) {
 
             $pendapatanPerBulan[] = Payment::query()
-                ->where('tahun', now()->year)
+                ->where('tahun', $tahun)
                 ->where('periode', $namaBulan[$bulan])
                 ->where('status', 'lunas')
                 ->sum('jumlah_tagihan');
@@ -212,7 +219,7 @@ for ($bulan = 1; $bulan <= 12; $bulan++) {
 
     // ALL: hitung tunggakan setiap bulan
     if ($showAll) {
-        $jumlahTunggakan = Payment::where('tahun', now()->year)
+        $jumlahTunggakan = Payment::where('tahun', $tahun)
             ->where('periode', $nama)
             ->where('status', 'belum_bayar')
             ->distinct('customer_id')
@@ -222,7 +229,7 @@ for ($bulan = 1; $bulan <= 12; $bulan++) {
     // Filter bulan: hitung hanya bulan yang dipilih
     elseif ($filterActive && !empty($selectedMonths)) {
         if (in_array($nama, $selectedMonths)) {
-            $jumlahTunggakan = Payment::where('tahun', now()->year)
+            $jumlahTunggakan = Payment::where('tahun', $tahun)
                 ->where('periode', $nama)
                 ->where('status', 'belum_bayar')
                 ->distinct('customer_id')
@@ -234,8 +241,8 @@ for ($bulan = 1; $bulan <= 12; $bulan++) {
 
     // Default: hanya bulan berjalan
     else {
-        if ($bulan == now()->month) {
-            $jumlahTunggakan = Payment::where('tahun', now()->year)
+        if ($namaBulan[$bulan] === $currentMonth) {
+            $jumlahTunggakan = Payment::where('tahun', $tahun)
                 ->where('periode', $nama)
                 ->where('status', 'belum_bayar')
                 ->distinct('customer_id')
