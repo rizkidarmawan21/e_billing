@@ -31,6 +31,7 @@
         $ownerNavigation = [
             ['route' => 'owner.monitoring', 'match' => 'owner.monitoring', 'icon' => 'bar-chart', 'label' => 'Monitoring'],
             ['route' => 'owner.admin.index', 'match' => 'owner.admin.*', 'icon' => 'person-gear', 'label' => 'Akses Admin'],
+            ['route' => 'owner.mcp-clients.index', 'match' => 'owner.mcp-clients.*', 'icon' => 'key', 'label' => 'Akses MCP'],
         ];
     }
 @endphp

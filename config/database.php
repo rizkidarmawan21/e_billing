@@ -43,6 +43,22 @@ return [
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
         ],
 
+        'mcp_readonly' => [
+            'driver' => env('MCP_DB_CONNECTION', 'mysql'),
+            'url' => env('MCP_DB_URL'),
+            'host' => env('MCP_DB_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('MCP_DB_PORT', env('DB_PORT', '3306')),
+            'database' => env('MCP_DB_DATABASE', env('DB_DATABASE', 'forge')),
+            'username' => env('MCP_DB_USERNAME'),
+            'password' => env('MCP_DB_PASSWORD'),
+            'unix_socket' => env('MCP_DB_SOCKET', ''),
+            'charset' => env('DB_CHARSET', 'utf8mb4'),
+            'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
+            'prefix' => '',
+            'strict' => true,
+            'engine' => null,
+        ],
+
         'mysql' => [
             'driver' => 'mysql',
             'url' => env('DATABASE_URL'),
