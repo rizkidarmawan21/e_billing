@@ -39,7 +39,7 @@
     {{-- HEADER --}}
     <x-ui.page-header description="Kelola tagihan dan pembayaran customer.">
         <x-slot:actions>
-            <a href="{{ route('payments.export', ['search' => $search]) }}" class="btn btn-outline-success">Export CSV</a>
+            <a href="{{ route('payments.export', $filters) }}" class="btn btn-outline-success">Export CSV</a>
 
             <form action="{{ route('payments.generate-monthly') }}"
                   method="POST">
@@ -70,7 +70,19 @@
     </x-ui.page-header>
 
 
-    <x-ui.customer-search :action="route('payments.index')" :search="$search" />
+    <x-ui.customer-search :action="route('payments.index')" :search="$search" :show-reset="$filters !== []">
+        <x-slot:extraFilters>
+            <x-ui.period-filter :years="$years" :year="$filters['tahun'] ?? null" :month="$filters['periode'] ?? null" />
+            <p class="small text-muted mt-2 mb-0">Pilih tahun atau bulan untuk melihat semua tagihan pada periode tersebut.</p>
+        </x-slot:extraFilters>
+        <x-slot:feedback>
+            @if($errors->any())<p class="text-danger mb-0 mt-2">{{ $errors->first() }}</p>@endif
+        </x-slot:feedback>
+    </x-ui.customer-search>
+
+    @php
+        $returnParams = $filters + ($customers->currentPage() > 1 ? ['page' => $customers->currentPage()] : []);
+    @endphp
 
 
     {{-- TABEL PAYMENT --}}
@@ -241,12 +253,12 @@
                                     <div class="record-actions">
                                     @if ($payment)
 
-                                        <x-ui.row-action action="detail" :href="route('payments.show', $payment)" />
-                                        <x-ui.row-action action="edit" :href="route('payments.edit', $payment)" />
+                                        <x-ui.row-action action="detail" :href="route('payments.show', ['payment' => $payment] + $returnParams)" />
+                                        <x-ui.row-action action="edit" :href="route('payments.edit', ['payment' => $payment] + $returnParams)" />
 
 
                                         {{-- HAPUS --}}
-                                        <form action="{{ route('payments.destroy', $payment) }}"
+                                        <form action="{{ route('payments.destroy', ['payment' => $payment] + $returnParams) }}"
                                               method="POST"
                                               class="d-inline"
                                               onsubmit="return confirm('Yakin ingin menghapus pembayaran ini?');">
@@ -277,7 +289,11 @@
                                 <td colspan="8"
                                     class="text-center py-5">
 
-                                    <x-ui.empty-state title="Belum ada customer" description="Belum ada customer yang memiliki paket." />
+                                    @if($filters)
+                                        <x-ui.empty-state title="Tidak ada tagihan" description="Ubah filter tahun, bulan, atau nama customer." />
+                                    @else
+                                        <x-ui.empty-state title="Belum ada customer" description="Belum ada customer yang memiliki paket." />
+                                    @endif
 
                                 </td>
 

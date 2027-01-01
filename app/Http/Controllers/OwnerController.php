@@ -33,8 +33,14 @@ class OwnerController extends Controller
         $currentDate = now();
         $tahun = $currentDate->year;
         $currentMonth = $namaBulan[$currentDate->month];
+        $periodeBerjalan = $currentMonth.' '.$tahun;
+        $tahunDipilih = filter_var($request->input('tahun'), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 2020, 'max_range' => 2100],
+        ]) ?: null;
         $latestBillingYear = Payment::max('tahun');
-        if ($latestBillingYear !== null && !Payment::where('tahun', $tahun)->exists()) {
+        if ($tahunDipilih !== null) {
+            $tahun = $tahunDipilih;
+        } elseif ($latestBillingYear !== null && !Payment::where('tahun', $tahun)->exists()) {
             $tahun = (int) $latestBillingYear;
             $monthOrder = array_flip(array_values($namaBulan));
             $currentMonth = Payment::where('tahun', $tahun)->pluck('periode')
@@ -63,6 +69,9 @@ $selectedMonths = array_values(
     array_intersect($selectedMonths, array_values($namaBulan))
 );
 
+// Tahun dipilih tanpa filter bulan = satu tahun penuh
+$wholeYear = !$showAll && $tahunDipilih !== null && !($filterActive && !empty($selectedMonths));
+
 
 // ======================================================
 // QUERY PAYMENT
@@ -86,6 +95,13 @@ elseif ($filterActive && !empty($selectedMonths)) {
     $paymentQuery
         ->where('tahun', $tahun)
         ->whereIn('periode', $selectedMonths);
+
+}
+
+
+elseif ($wholeYear) {
+
+    $paymentQuery->where('tahun', $tahun);
 
 }
 
@@ -123,8 +139,8 @@ else {
                         }
                     }
                 });
-            } else {
-                $revenueQuery->whereMonth('tanggal_bayar', $currentDate->month);
+            } elseif (!$wholeYear) {
+                $revenueQuery->whereMonth('tanggal_bayar', array_search($currentMonth, $namaBulan, true));
             }
         }
         $pendapatan = $revenueQuery->sum('jumlah_tagihan');
@@ -158,8 +174,8 @@ $pendapatanPerBulan = [];
 
 for ($bulan = 1; $bulan <= 12; $bulan++) {
 
-    // ALL = tampilkan semua bulan
-    if ($showAll) {
+    // ALL / satu tahun penuh = tampilkan semua bulan
+    if ($showAll || $wholeYear) {
 
         $pendapatanPerBulan[] = Payment::query()
             ->where('tahun', $tahun)
@@ -217,8 +233,8 @@ for ($bulan = 1; $bulan <= 12; $bulan++) {
 
     $nama = $namaBulan[$bulan];
 
-    // ALL: hitung tunggakan setiap bulan
-    if ($showAll) {
+    // ALL / satu tahun penuh: hitung tunggakan setiap bulan
+    if ($showAll || $wholeYear) {
         $jumlahTunggakan = Payment::where('tahun', $tahun)
             ->where('periode', $nama)
             ->where('status', 'belum_bayar')
@@ -282,11 +298,20 @@ foreach ($paketList as $paket) {
         // KIRIM DATA KE VIEW
         // ==========================================
 
+        $periodeLabel = match (true) {
+            $showAll => 'semua periode (grafik per bulan: tahun '.$tahun.')',
+            $wholeYear => 'tahun '.$tahun,
+            $filterActive && !empty($selectedMonths) => implode(', ', $selectedMonths).' '.$tahun,
+            default => $currentMonth.' '.$tahun,
+        };
+        $tahunList = Payment::billingYears();
+
+        // Selalu untuk bulan berjalan, tidak mengikuti filter dashboard.
         $customersWithoutBills = Customer::query()
             ->whereHas('package')
             ->whereDoesntHave('payments', fn ($query) => $query
-                ->where('tahun', $tahun)
-                ->where('periode', $currentMonth))
+                ->where('tahun', $currentDate->year)
+                ->where('periode', $namaBulan[$currentDate->month]))
             ->with('package:id,nama_paket')
             ->orderBy('nama')->orderBy('id')
             ->paginate(5, ['id', 'nama', 'package_id'], 'missing_bills_page')
@@ -294,6 +319,7 @@ foreach ($paketList as $paket) {
                 'all' => $showAll ? 1 : null,
                 'filter_active' => $filterActive ? 1 : null,
                 'months' => $selectedMonths,
+                'tahun' => $tahunDipilih,
             ]))
             ->fragment('tagihan-belum-dibuat');
 
@@ -314,7 +340,10 @@ foreach ($paketList as $paket) {
             'distribusiPaket',
             'tagihanVsPendapatan',
             'showAll',
-            'currentMonth',
+            'periodeBerjalan',
+            'periodeLabel',
+            'tahunDipilih',
+            'tahunList',
             'customersWithoutBills'
         ));
     }
@@ -405,7 +434,7 @@ $pendapatan = (clone $query)
 // ==========================================
 
 // Customer yang memiliki tagihan pada periode terpilih
-$customerIds = (clone $paymentQuery)
+$customerIds = (clone $query)
     ->distinct()
     ->pluck('customer_id');
 
@@ -414,7 +443,7 @@ $sudahBayar = 0;
 $belumBayar = 0;
 
 foreach ($customerIds as $customerId) {
-    $tagihanCustomer = (clone $paymentQuery)
+    $tagihanCustomer = (clone $query)
         ->where('customer_id', $customerId);
 
     $adaTunggakan = (clone $tagihanCustomer)
@@ -427,19 +456,6 @@ foreach ($customerIds as $customerId) {
         $sudahBayar++;
     }
 }
-
-dd([
-    'total_customer' => Customer::count(),
-    'customer_dengan_tagihan' => $customerIds->count(),
-    'jumlah_tagihan_lunas' => (clone $paymentQuery)
-        ->where('status', 'lunas')
-        ->count(),
-    'jumlah_tagihan_belum_bayar' => (clone $paymentQuery)
-        ->where('status', 'belum_bayar')
-        ->count(),
-    'customer_lunas' => $sudahBayar,
-    'customer_belum_bayar' => $belumBayar,
-]);
 
 $piutang = (clone $query)
     ->where('status', 'belum_bayar')

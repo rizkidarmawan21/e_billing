@@ -29,6 +29,8 @@
     </div>
     <x-ui.customer-search :action="route('payments.unpaid')" :search="$filters['search'] ?? null" :show-reset="true">
         <x-slot:extraFilters>
+            <x-ui.period-filter :years="$years" :year="$filters['tahun'] ?? null" :with-month="false" class="align-items-end">
+                <div class="col-6 col-md-4">
                 <div class="dropdown">
                     <button class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
                         Filter Bulan
@@ -62,6 +64,8 @@
                         </div>
                     </div>
                 </div>
+                </div>
+            </x-ui.period-filter>
         </x-slot:extraFilters>
         <x-slot:feedback>
             @if($errors->any())

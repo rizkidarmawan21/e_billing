@@ -17,7 +17,22 @@ class PaymentController extends Controller
  */
 public function index(Request $request)
 {
-    $search = $request->search;
+    $filters = $request->validate([
+        'search' => ['nullable', 'string', 'max:255'],
+        'tahun' => ['nullable', 'integer', 'min:2020', 'max:2100'],
+        'periode' => ['nullable', 'string', Rule::in(Payment::MONTHS)],
+    ]);
+    $filters = array_filter($filters, 'filled');
+    $search = $filters['search'] ?? null;
+    $years = Payment::billingYears();
+
+    // Tahun/bulan dipilih: tampilkan semua tagihan di periode itu,
+    // satu baris per tagihan. Tanpa filter: satu baris per pelanggan.
+    if (isset($filters['tahun']) || isset($filters['periode'])) {
+        $customers = $this->billsForPeriod($filters);
+
+        return view('payments.index', compact('customers', 'search', 'filters', 'years'));
+    }
 
     $now = now();
 
@@ -123,23 +138,55 @@ public function index(Request $request)
     return view('payments.index', compact(
         'customers',
         'search',
-        'periode',
-        'tahun'
+        'filters',
+        'years'
     ));
 }
 
+    private function billsForPeriod(array $filters)
+    {
+        $monthSql = 'CASE payments.periode '.collect(Payment::MONTHS)
+            ->map(fn ($name, $number) => "WHEN '$name' THEN $number")->implode(' ').' ELSE 0 END';
+
+        return Payment::query()
+            ->join('customers', 'customers.id', '=', 'payments.customer_id')
+            ->when(isset($filters['tahun']), fn ($q) => $q->where('payments.tahun', $filters['tahun']))
+            ->when(isset($filters['periode']), fn ($q) => $q->where('payments.periode', $filters['periode']))
+            ->when(isset($filters['search']), fn ($q) => $q->where('customers.nama', 'like', '%'.$filters['search'].'%'))
+            ->select('payments.*')->with(['customer', 'package'])
+            ->orderByDesc('payments.tahun')->orderByRaw($monthSql.' DESC')
+            ->orderBy('customers.nama')->orderBy('payments.id')
+            ->paginate(10)->appends($filters)
+            ->through(function (Payment $payment) {
+                // Clone: satu pelanggan bisa muncul di beberapa baris.
+                $customer = clone $payment->customer;
+                $customer->setRelation('package', $payment->package);
+                $customer->currentPayment = $payment;
+
+                return $customer;
+            });
+    }
+
     public function paid(Request $request)
     {
-        $filters = $request->validate(['search' => ['nullable', 'string', 'max:255']]);
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'tahun' => ['nullable', 'integer', 'min:2020', 'max:2100'],
+            'periode' => ['nullable', 'string', Rule::in(Payment::MONTHS)],
+        ]);
         $payments = Payment::query()->with('customer')
             ->where('status', 'lunas')
             ->when(filled($filters['search'] ?? null), fn ($query) => $query->whereHas(
                 'customer', fn ($customer) => $customer->where('nama', 'like', '%'.$filters['search'].'%')
             ))
+            ->when(filled($filters['tahun'] ?? null), fn ($query) => $query->where('tahun', $filters['tahun']))
+            ->when(filled($filters['periode'] ?? null), fn ($query) => $query->where('periode', $filters['periode']))
             ->orderByDesc('tanggal_bayar')->orderByDesc('id')
             ->paginate(10)->appends($filters);
 
-        return view('payments.paid', compact('payments', 'filters'));
+        $years = Payment::billingYears();
+
+        return view('payments.paid', compact('payments', 'filters', 'years'));
     }
 
     /**
@@ -297,6 +344,8 @@ if ($request->status === 'lunas') {
             'months' => ['nullable', 'array'],
             'months.*' => ['string', Rule::in(['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'])],
             'search' => ['nullable', 'string', 'max:255'],
+            'tahun' => ['nullable', 'integer', 'min:2020', 'max:2100'],
+            'periode' => ['nullable', 'string', Rule::in(Payment::MONTHS)],
             'page' => ['nullable', 'integer', 'min:1'],
         ])->validate();
         $returnUrl = $this->paymentListUrl($request->query(), $returnFilters, $payment->customer_id);
@@ -347,6 +396,8 @@ if ($request->status === 'lunas') {
             'months' => ['nullable', 'array'],
             'months.*' => ['string', Rule::in(['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'])],
             'search' => ['nullable', 'string', 'max:255'],
+            'tahun' => ['nullable', 'integer', 'min:2020', 'max:2100'],
+            'periode' => ['nullable', 'string', Rule::in(Payment::MONTHS)],
             'page' => ['nullable', 'integer', 'min:1'],
         ])->validate();
         $payment->delete();
@@ -366,8 +417,8 @@ if ($request->status === 'lunas') {
 
         return match (true) {
             ($context['from_unpaid'] ?? null) === '1' => route('payments.unpaid', Arr::except($filters, ['from_unpaid', 'from_paid'])),
-            ($context['from_paid'] ?? null) === '1' => route('payments.paid', Arr::only($filters, ['search', 'page'])),
-            default => route('payments.index'),
+            ($context['from_paid'] ?? null) === '1' => route('payments.paid', Arr::only($filters, ['search', 'tahun', 'periode', 'page'])),
+            default => route('payments.index', Arr::only($filters, ['search', 'tahun', 'periode', 'page'])),
         };
     }
 }

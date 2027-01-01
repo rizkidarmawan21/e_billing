@@ -4,6 +4,14 @@
 
 <x-ui.page-header title="Dashboard Owner" description="Ringkasan informasi sistem e-Billing">
 <x-slot:actions>
+{{-- FILTER TAHUN: dikirim bersama form filter bulan --}}
+<select name="tahun" form="dashboardFilter" class="form-select w-auto" aria-label="Tahun tagihan" onchange="this.form.submit()">
+    <option value="">Pilih tahun</option>
+    @foreach($tahunList as $item)
+        <option value="{{ $item }}" @selected($tahunDipilih === $item)>{{ $item }}</option>
+    @endforeach
+</select>
+
 {{-- FILTER BULAN --}}
 <div class="dropdown">
 
@@ -32,6 +40,7 @@
     >
 
         <form
+            id="dashboardFilter"
             method="GET"
             action="{{ route('owner.dashboard') }}"
         >
@@ -135,6 +144,7 @@
 </div>
 
 </x-slot:actions>
+<p class="small text-muted mb-0 mt-1">Menampilkan: <strong>{{ $periodeLabel }}</strong></p>
 </x-ui.page-header>
 
 {{-- ========================================== --}}
@@ -341,7 +351,7 @@
 
     @else
 
-        <a href="{{ route('owner.dashboard', ['all' => 1]) }}"
+        <a href="{{ route('owner.dashboard', ['all' => 1, 'tahun' => $tahunDipilih]) }}"
            class="btn btn-outline-primary px-4">
             ALL
         </a>
@@ -373,7 +383,7 @@
                     @endforeach
                 </p>
                 @if(array_sum($pendapatanPerBulan) == 0)
-                    <x-ui.empty-state title="Belum ada pendapatan pada periode ini" description="Ubah filter bulan untuk melihat periode lain." />
+                    <x-ui.empty-state title="Belum ada pendapatan pada periode ini" description="Ubah filter tahun atau bulan untuk melihat periode lain." />
                 @endif
 
                 <div class="dashboard-chart">
@@ -449,7 +459,7 @@
                     Sudah bayar: {{ $sudahBayar }}. Belum bayar: {{ $belumBayar }}.
                 </p>
                 @if(array_sum($statusPembayaran) === 0)
-                    <x-ui.empty-state title="Belum ada data pembayaran" description="Ubah filter bulan untuk melihat periode lain." />
+                    <x-ui.empty-state title="Belum ada data pembayaran" description="Ubah filter tahun atau bulan untuk melihat periode lain." />
                 @endif
 
                 <div class="dashboard-chart">
@@ -512,7 +522,7 @@
 <section id="tagihan-belum-dibuat" class="card border-0 shadow-sm mb-4" aria-labelledby="missing-bills-heading">
     <div class="card-body p-3 p-sm-4">
         <h2 id="missing-bills-heading" class="h5 fw-bold mb-1">Tagihan Belum Dibuat</h2>
-        <p class="small text-muted mb-3">Periode berjalan: {{ $currentMonth }} {{ $tahun }}</p>
+        <p class="small text-muted mb-3">Periode berjalan: {{ $periodeBerjalan }}</p>
 
         @if($customersWithoutBills->total() === 0)
             <p class="mb-0">{{ array_sum(array_column($distribusiPaket, 'jumlah')) > 0

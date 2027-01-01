@@ -39,7 +39,7 @@
                 </div>
             </dl>
 
-            @php($actionParams = ['payment' => $payment] + request()->only(['from_customer', 'history_page', 'from_unpaid', 'from_paid', 'filter_active', 'months', 'search', 'page']))
+            @php($actionParams = ['payment' => $payment] + request()->only(['from_customer', 'history_page', 'from_unpaid', 'from_paid', 'filter_active', 'months', 'tahun', 'periode', 'search', 'page']))
             <x-ui.form-actions class="border-top pt-3">
                 <a href="{{ route('payments.edit', $actionParams) }}" class="btn btn-outline-secondary d-inline-flex align-items-center justify-content-center">Edit Payment</a>
                 <form action="{{ route('payments.destroy', $actionParams) }}" method="POST"
