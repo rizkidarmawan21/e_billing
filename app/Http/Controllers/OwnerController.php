@@ -405,7 +405,7 @@ $pendapatan = (clone $query)
 // ==========================================
 
 // Customer yang memiliki tagihan pada periode terpilih
-$customerIds = (clone $paymentQuery)
+$customerIds = (clone $query)
     ->distinct()
     ->pluck('customer_id');
 
@@ -414,7 +414,7 @@ $sudahBayar = 0;
 $belumBayar = 0;
 
 foreach ($customerIds as $customerId) {
-    $tagihanCustomer = (clone $paymentQuery)
+    $tagihanCustomer = (clone $query)
         ->where('customer_id', $customerId);
 
     $adaTunggakan = (clone $tagihanCustomer)
@@ -427,19 +427,6 @@ foreach ($customerIds as $customerId) {
         $sudahBayar++;
     }
 }
-
-dd([
-    'total_customer' => Customer::count(),
-    'customer_dengan_tagihan' => $customerIds->count(),
-    'jumlah_tagihan_lunas' => (clone $paymentQuery)
-        ->where('status', 'lunas')
-        ->count(),
-    'jumlah_tagihan_belum_bayar' => (clone $paymentQuery)
-        ->where('status', 'belum_bayar')
-        ->count(),
-    'customer_lunas' => $sudahBayar,
-    'customer_belum_bayar' => $belumBayar,
-]);
 
 $piutang = (clone $query)
     ->where('status', 'belum_bayar')

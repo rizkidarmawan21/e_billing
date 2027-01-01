@@ -27,6 +27,29 @@ class OwnerBillingCoverageTest extends TestCase
         $this->assertSame(150000.0, (float) $view['piutang']);
     }
 
+    public function test_laporan_counts_customers_by_payment_status_within_the_filters(): void
+    {
+        $package = $this->package();
+        $paid = $this->customer('Lunas Semua', $package);
+        $partial = $this->customer('Lunas Sebagian', $package);
+        $this->bill($paid, $package, 'November', 2026, 'lunas');
+        $this->bill($paid, $package, 'Desember', 2026, 'lunas');
+        $this->bill($partial, $package, 'November', 2026, 'lunas');
+        $this->bill($partial, $package, 'Desember', 2026, 'belum_bayar');
+        $this->actingAs(User::factory()->create(['role' => 'owner']));
+
+        $all = $this->get('/owner/laporan')->assertOk()->viewData();
+        $this->assertSame(1, $all['sudahBayar']);
+        $this->assertSame(1, $all['belumBayar']);
+        $this->assertSame(4, $all['payments']->total());
+        $this->assertSame(600000.0, (float) $all['totalTagihan']);
+        $this->assertSame(150000.0, (float) $all['piutang']);
+
+        $november = $this->get('/owner/laporan?months[]=November&tahun=2026')->assertOk()->viewData();
+        $this->assertSame(2, $november['sudahBayar']);
+        $this->assertSame(0, $november['belumBayar']);
+    }
+
     public function test_panel_lists_only_customers_with_a_package_and_no_bill_this_month(): void
     {
         $this->travelTo(now()->setDate(2026, 1, 15));
