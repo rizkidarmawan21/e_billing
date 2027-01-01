@@ -21,12 +21,25 @@ class UnpaidBillsTest extends TestCase
         $this->bill('Maret', 2025, 900, name: 'Budi');
         $this->bill('Maret', 2025, 1000, 'lunas', 'Andi');
         $this->actingAs(User::factory()->create(['role' => 'owner']));
-        $url = '/payments/unpaid?filter_active=1&months[]=Januari&months[]=Maret&search=Andi';
+        $url = '/payments/unpaid?tahun=2025&filter_active=1&months[]=Januari&months[]=Maret&search=Andi';
         $this->get($url)->assertOk()->assertViewHas('count', 2)->assertViewHas('total', 300)
             ->assertViewHas('payments', fn ($rows) => $rows->pluck('id')->all() === [$a, $b]);
         $this->get('/payments/unpaid')->assertOk()->assertViewHas('count', 5)->assertViewHas('total', 2400);
         $this->get('/payments/unpaid?filter_active=1')->assertViewHas('count', 5);
         $this->get('/payments/unpaid?months[]=Januari')->assertViewHas('count', 5);
+    }
+
+    public function test_year_filter_reaches_previous_years(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2027-01-01'));
+        $id = $this->bill('Desember', 2026, 100, name: 'Andi');
+        $this->bill('Desember', 2025, 200, name: 'Andi');
+        $this->actingAs(User::factory()->create(['role' => 'owner']));
+        $this->get('/payments/unpaid?tahun=2026')->assertOk()->assertViewHas('count', 1)->assertViewHas('total', 100);
+        $this->get('/payments/unpaid?tahun=2027')->assertViewHas('count', 0);
+        $this->get('/payments/unpaid?filter_active=1&months[]=Desember')->assertViewHas('count', 2);
+        $this->delete('/payments/'.$id, ['from_unpaid' => '1', 'tahun' => '2026'])
+            ->assertRedirect('/payments/unpaid?tahun=2026');
     }
 
     public function test_pagination_and_reset_preserve_summary(): void
@@ -37,7 +50,7 @@ class UnpaidBillsTest extends TestCase
         }
         $this->bill('Januari', 2024, 5000, name: 'Andi Old');
         $this->actingAs(User::factory()->create(['role' => 'owner']));
-        $url = '/payments/unpaid?filter_active=1&months[]=Januari&months[]=Maret&search=Andi';
+        $url = '/payments/unpaid?tahun=2025&filter_active=1&months[]=Januari&months[]=Maret&search=Andi';
         $first = $this->get($url)->assertOk()->assertViewHas('count', 12)->assertViewHas('total', 7800)
             ->assertSee('page=2')->assertSee('months%5B0%5D=Januari')->assertSee('months%5B1%5D=Maret');
         $second = $this->get($url.'&page=2')->assertOk()->assertViewHas('count', 12)->assertViewHas('total', 7800)

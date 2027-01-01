@@ -10,9 +10,12 @@
     @endif
 
     <div class="d-flex justify-content-end mb-3"><a class="btn btn-outline-success" href="{{ route('payments.export', ['status' => 'lunas'] + $filters) }}">Export CSV</a></div>
-    <x-ui.customer-search :action="route('payments.paid')" :search="$filters['search'] ?? null">
+    <x-ui.customer-search :action="route('payments.paid')" :search="$filters['search'] ?? null" :show-reset="array_filter($filters, 'filled') !== []">
+        <x-slot:extraFilters>
+            <x-ui.period-filter :years="$years" :year="$filters['tahun'] ?? null" :month="$filters['periode'] ?? null" />
+        </x-slot:extraFilters>
         <x-slot:feedback>
-            @error('search')<p class="text-danger mb-0 mt-2">{{ $message }}</p>@enderror
+            @if($errors->any())<p class="text-danger mb-0 mt-2">{{ $errors->first() }}</p>@endif
         </x-slot:feedback>
     </x-ui.customer-search>
 
@@ -49,7 +52,7 @@
                         </tr>
                     @empty
                         <tr><td colspan="8" class="text-center py-5">
-                            <x-ui.empty-state title="Tidak ada tagihan lunas" :description="filled($filters['search'] ?? null) ? 'Coba nama pelanggan yang lain.' : 'Tagihan akan muncul di sini setelah dibayar.'" />
+                            <x-ui.empty-state title="Tidak ada tagihan lunas" :description="array_filter($filters, 'filled') ? 'Ubah filter tahun, bulan, atau nama pelanggan.' : 'Tagihan akan muncul di sini setelah dibayar.'" />
                         </td></tr>
                     @endforelse
                 </tbody>

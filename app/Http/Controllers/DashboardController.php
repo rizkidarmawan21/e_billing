@@ -227,17 +227,8 @@ if ($showAll) {
         |--------------------------------------------------------------------------
         */
 
-        $tahunList = Payment::select('tahun')
-            ->distinct()
-            ->orderByDesc('tahun')
-            ->pluck('tahun');
-
-
-        // Kalau database belum memiliki pembayaran,
-        // tetap tampilkan tahun sekarang.
-        if ($tahunList->isEmpty()) {
-            $tahunList = collect([now()->year]);
-        }
+        // Tahun berjalan selalu ada, walau tagihannya belum dibuat.
+        $tahunList = Payment::billingYears();
 
 
         return view('dashboard', compact(
