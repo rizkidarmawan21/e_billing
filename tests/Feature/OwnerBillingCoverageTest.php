@@ -11,6 +11,22 @@ class OwnerBillingCoverageTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_dashboard_defaults_to_latest_billing_year_when_current_year_has_no_bills(): void
+    {
+        $this->travelTo(now()->setDate(2027, 1, 15));
+        $package = $this->package();
+        $customer = $this->customer('Tahun Lalu', $package);
+        $this->bill($customer, $package, 'Desember', 2026, 'belum_bayar');
+        $this->actingAs(User::factory()->create(['role' => 'owner']));
+
+        $view = $this->get('/owner/dashboard')->assertOk()->viewData();
+
+        $this->assertSame(1, $view['totalUsers']);
+        $this->assertSame(150000.0, (float) $view['totalTagihan']);
+        $this->assertSame(0.0, (float) $view['pendapatan']);
+        $this->assertSame(150000.0, (float) $view['piutang']);
+    }
+
     public function test_panel_lists_only_customers_with_a_package_and_no_bill_this_month(): void
     {
         $this->travelTo(now()->setDate(2026, 1, 15));
